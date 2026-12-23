@@ -19,7 +19,8 @@ data:
         refs:
           - k8saudit:0.11
           - k8saudit-rules:0.11
-          - json:0.7
+          # Newer 0.7.x releases need a newer Falco than the one deployed here
+          - json:0.7.0
         resolveDeps: true
     indexes:
       - name: falcosecurity
