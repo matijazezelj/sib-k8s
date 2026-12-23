@@ -32,9 +32,8 @@ AVD-KSV-0125
 # Image Tag Warnings - Design Choice
 # =============================================================================
 
-# AVD-KSV-0013: The analysis service uses :latest tag by default.
+# AVD-KSV-0013: The analysis service image is pinned to a release tag, not a digest.
 # This is configurable via Helm values (.Values.analysis.image.tag).
-# Users should set a specific version tag in production deployments.
 AVD-KSV-0013
 
 # =============================================================================

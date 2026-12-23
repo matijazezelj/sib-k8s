@@ -94,7 +94,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="SIB-K8s Analyzer",
     description="AI-powered Kubernetes security alert analyzer with privacy-preserving obfuscation",
-    version="1.0.0",
+    version="0.1.0",
     lifespan=lifespan,
 )
 

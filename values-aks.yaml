@@ -1,7 +1,8 @@
 # SIB-K8s Values for Azure AKS
 # ============================
-# This file configures SIB-K8s to use the k8saudit-aks plugin
-# to collect Kubernetes audit logs from Azure Event Hub
+# PLACEHOLDER: Azure AKS audit logs are not supported yet. The chart ignores the
+# auditPlugin settings below and deploys the webhook receiver instead, which
+# a managed API server can't be configured to use. See docs/cloud-agnostic-scenarios.md.
 
 auditPlugin:
   # Use AKS-specific plugin
@@ -38,11 +39,6 @@ auditPlugin:
 
     # Or use connection string (not recommended for production):
     # connectionString: "Endpoint=sb://..."
-
-# Disable syscall monitoring for audit-only deployment
-# Set to true if you want both syscall and audit monitoring
-syscallMonitoring:
-  enabled: false
 
 # Falco configuration
 falco:

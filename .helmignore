@@ -12,3 +12,5 @@
 *.tmproj
 .vscode
 CLAUDE.md
+.github/
+analyzer/

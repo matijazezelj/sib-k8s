@@ -9,6 +9,9 @@ metadata:
     app.kubernetes.io/component: k8saudit
 spec:
   replicas: 1
+  # The host port can't be shared, so a rolling update would wait forever on a single node
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "sib-k8s.selectorLabels" . | nindent 6 }}
@@ -27,7 +30,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: falcoctl-artifact-install
-          image: docker.io/falcosecurity/falcoctl:0.11.0
+          image: docker.io/falcosecurity/falcoctl:0.14.3
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -42,6 +45,10 @@ spec:
             - artifact
             - install
             - --log-format=json
+          env:
+            # Signature verification caches its keys under $HOME
+            - name: HOME
+              value: /tmp
           resources:
             requests:
               cpu: 50m
@@ -56,9 +63,11 @@ spec:
               mountPath: /rulesfiles
             - name: falcoctl-config
               mountPath: /etc/falcoctl
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: falco-k8saudit
-          image: docker.io/falcosecurity/falco:0.40.0-debian
+          image: docker.io/falcosecurity/falco:0.45.2
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

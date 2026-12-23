@@ -4,21 +4,18 @@ apiVersion: v2
 name: sib-k8s
 description: |
   SIB-K8s is a comprehensive Kubernetes security monitoring solution that combines:
-  - Falco for runtime security detection with support for various K8s audit plugins
+  - Falco for runtime security detection and Kubernetes audit events
   - Falcosidekick for alert routing and fan-out
   - Loki for log aggregation and storage
   - AI-powered alert analysis with privacy-preserving obfuscation
   - Grafana dashboards for visualization
 
-  Supports multiple Kubernetes environments:
-  - Generic Kubernetes (k8saudit)
-  - AWS EKS (k8saudit-eks)
-  - Google GKE (k8saudit-gke)
-  - Azure AKS (k8saudit-aks)
+  Audit events are collected through the k8saudit webhook, which needs access to the
+  API server's flags. EKS, GKE and AKS audit logs are not supported yet.
 
 type: application
 version: 0.1.0
-appVersion: "1.0.0"
+appVersion: "0.1.0"
 
 keywords:
   - security
@@ -28,9 +25,6 @@ keywords:
   - siem
   - loki
   - ai
-  - eks
-  - gke
-  - aks
 
 home: https://github.com/matijazezelj/sib-k8s
 sources:
@@ -46,7 +40,7 @@ maintainers:
 dependencies:
   # Falco - Runtime Security
   - name: falco
-    version: "4.20.0"
+    version: "9.2.2"
     repository: "https://falcosecurity.github.io/charts"
     condition: falco.enabled
 
@@ -70,5 +64,5 @@ dependencies:
 
 annotations:
   artifacthub.io/changes: |
-    - Initial release with multi-cloud K8s audit support
+    - First release
   artifacthub.io/license: MIT

@@ -15,14 +15,14 @@ title: SIB-K8s
 
 | Guide | Description |
 |-------|-------------|
-| [Cloud-Agnostic Deployment Scenarios](cloud-agnostic-scenarios.md) | API server webhook setup for EKS, GKE, AKS, and generic clusters |
+| [Audit Setup](cloud-agnostic-scenarios.md) | API server webhook setup, and the status of EKS, GKE and AKS |
 | [Talos Audit Setup](talos-audit-setup.md) | Configuring audit webhooks on Talos Linux |
-| [Upgrade Guide](upgrade.md) | Version-specific upgrade instructions |
+| [Upgrade Guide](upgrade.md) | Upgrading and rolling back |
 
 ## Architecture
 
 ```
-K8s Audit Sources (webhook)
+K8s API server (audit webhook)
         ↓
   Falco (detection)
         ↓

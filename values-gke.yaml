@@ -1,7 +1,8 @@
 # SIB-K8s Values for Google GKE
 # =============================
-# This file configures SIB-K8s to use the k8saudit-gke plugin
-# to collect Kubernetes audit logs from Google Cloud Logging
+# PLACEHOLDER: Google GKE audit logs are not supported yet. The chart ignores the
+# auditPlugin settings below and deploys the webhook receiver instead, which
+# a managed API server can't be configured to use. See docs/cloud-agnostic-scenarios.md.
 
 auditPlugin:
   # Use GKE-specific plugin
@@ -32,11 +33,6 @@ auditPlugin:
     # Service account email for Workload Identity
     # This is the GCP service account, not the K8s service account
     # serviceAccountEmail: "falco-gke-audit@my-gcp-project.iam.gserviceaccount.com"
-
-# Disable syscall monitoring for audit-only deployment
-# Set to true if you want both syscall and audit monitoring
-syscallMonitoring:
-  enabled: false
 
 # Falco configuration
 falco:

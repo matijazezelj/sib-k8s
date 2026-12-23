@@ -5,53 +5,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased]
+## [0.1.0] - 2026-12-23
 
-### Changed
-- Simplified k8saudit deployment to webhook mode only (cloud plugins moved to dedicated values files)
-- Project license is now MIT; the Falco rules in `rules/` remain Apache-2.0
-
----
-
-## [0.3.0] - 2026-02-24
+First release.
 
 ### Added
-- Comparison table in README: SIB-K8s vs Falco standalone, Sysdig, Aqua, Wazuh
-- `docs/cloud-agnostic-scenarios.md`: deployment patterns for EKS, GKE, AKS
-- `docs/talos-audit-setup.md`: Talos Linux API server webhook configuration
 
-### Fixed
-- Health check port in troubleshooting guide
-- Dead code and stale configuration removed from templates
+**Detection**
+- Kubernetes audit events through a k8saudit webhook receiver, with setup guides for self-managed clusters and Talos Linux
+- Syscall monitoring with the Falco 0.45.2 DaemonSet (`modern_ebpf`), switched by `falco.enabled`
+- Exact versions for the Falco plugins and audit rules, so a new upstream release can't break a running install
 
----
+**AI analysis**
+- LLM analysis of alerts with Ollama, OpenAI or Anthropic, stored in Loki next to the original alert
+- MITRE ATT&CK techniques looked up by rule name
+- Prometheus metrics and a health endpoint on the analyzer
 
-## [0.2.0] - 2026-01-21
+**Privacy**
+- Three obfuscation levels, applied before anything is sent to the LLM. Known secret formats are redacted at every level
+- `standard` also hashes IP addresses, emails and AWS ARNs
+- `paranoid` also hashes URLs and the names of users, namespaces, pods, nodes and other Kubernetes objects. The same name gets the same hash in audit and syscall alerts, so they can still be matched
 
-### Added
-- Multi-cloud k8saudit support: EKS (CloudWatch), GKE (Cloud Logging), AKS (Event Hub)
-- IRSA / Workload Identity annotations for cloud plugin service accounts
-- AWS credential secret, GCP credentials volume, Azure client secret for cloud deployments
-- Checksum annotations on k8saudit Deployment for config change detection
+**Dashboards and routing**
+- Grafana dashboards for security events and audit events
+- Falcosidekick routing to Loki, the analyzer, and other outputs such as Slack, Teams and PagerDuty
 
-### Changed
-- All containers hardened: `runAsNonRoot`, `readOnlyRootFilesystem`, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`
-- Falcosidekick and Grafana security contexts tightened
-- Trivy security scan exceptions documented in `.trivyignore` with justifications
+**Packaging**
+- One Helm chart that installs and connects Falco, Falcosidekick, Loki, Grafana and the analyzer
+- Analyzer image for amd64 and arm64 at `ghcr.io/matijazezelj/sib-k8s-analyzer`, published only when its tests pass
 
----
-
-## [0.1.0] - 2026-01-09
-
-### Added
-- Initial umbrella Helm chart: Falco DaemonSet, Falcosidekick, Loki, Grafana wired together
-- k8saudit plugin support for Kubernetes API server audit log collection
-- Falco k8saudit rules (`rules/k8s_audit_rules.yaml`) and GKE-specific overrides
-- Analyzer service (FastAPI) with AI-powered alert analysis via Falcosidekick webhook
-- Loki push from analyzer: analysis results stored alongside raw alerts
-- GHCR builds for the analyzer image (`ghcr.io/matijazezelj/sib-k8s-analyzer`)
-- Grafana pre-built dashboards for security events and audit logs
-- Falcosidekick HTTP output to analyzer and Loki
-- CI workflow: helm lint, helm template, analyzer Docker build
-- Support for Ollama, OpenAI, and Anthropic as LLM providers
-- Three obfuscation levels (minimal / standard / paranoid) for privacy-preserving LLM calls
+### Known limitations
+- EKS, GKE and AKS audit logs are not supported yet
+- File paths, command lines and image names are not obfuscated at any level; see [Obfuscation Levels](https://github.com/matijazezelj/sib-k8s/blob/v0.1.0/README.md#obfuscation-levels)
+- The audit webhook accepts unauthenticated requests: restrict ports 9765 and 30007 to your control plane nodes
+- Tested on a single-node arm64 cluster with Kubernetes 1.36 and a stand-in LLM. Multi-node clusters, amd64 nodes and Talos have not been tested

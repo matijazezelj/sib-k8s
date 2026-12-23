@@ -1,6 +1,6 @@
 # SIB-K8s Values Configuration
 # ============================
-# Comprehensive Kubernetes Security Monitoring with Multi-Cloud K8s Audit Support
+# Comprehensive Kubernetes Security Monitoring
 
 # Global settings
 global:
@@ -16,20 +16,18 @@ global:
 # =============================================================================
 # K8s Audit Plugin Configuration
 # =============================================================================
-# Choose ONE of the following audit sources:
-# - k8saudit: Generic Kubernetes audit logs (webhook)
-# - k8saudit-eks: AWS EKS audit logs from CloudWatch
-# - k8saudit-gke: Google GKE audit logs from Cloud Logging
-# - k8saudit-aks: Azure AKS audit logs from Azure Monitor
+# Only the k8saudit webhook is deployed. type, version, rulesVersion and the
+# k8sauditEks / k8sauditGke / k8sauditAks sections are placeholders for planned
+# cloud support and have no effect on what is deployed.
 
 auditPlugin:
-  # -- Which k8saudit plugin to use: k8saudit, k8saudit-eks, k8saudit-gke, k8saudit-aks
+  # -- Not used yet: the k8saudit webhook is always deployed
   type: k8saudit
 
-  # -- Plugin version to install
+  # -- Not used yet: the plugin version is fixed in the chart
   version: "0.16"
 
-  # -- Rules version to install
+  # -- Not used yet: the rules version is fixed in the chart
   rulesVersion: "0.16"
 
   # =============================================================================
@@ -161,22 +159,6 @@ auditPlugin:
     connectionString: ""
 
 # =============================================================================
-# Syscall Monitoring Configuration
-# =============================================================================
-syscallMonitoring:
-  # -- Enable syscall monitoring in addition to k8s audit
-  enabled: true
-
-  # -- Driver type: auto, kmod, ebpf, modern_ebpf
-  driverKind: modern_ebpf
-
-  # -- Buffer size preset (1-8, higher = more memory but fewer drops)
-  bufSizePreset: 4
-
-  # -- Drop failed syscall exit events
-  dropFailedExit: false
-
-# =============================================================================
 # Analysis Service Configuration (AI-powered alert analysis)
 # =============================================================================
 analysis:
@@ -188,7 +170,7 @@ analysis:
 
   image:
     repository: ghcr.io/matijazezelj/sib-k8s-analyzer
-    tag: latest
+    tag: "0.1.0"
     pullPolicy: Always
 
   # -- Service configuration
@@ -265,7 +247,7 @@ analysis:
 # Falco Configuration
 # =============================================================================
 falco:
-  # -- Enable Falco deployment
+  # -- Enable syscall monitoring (privileged Falco DaemonSet). Audit events don't need it.
   enabled: true
 
   # -- Controller type: daemonset for syscall, deployment for plugins only
@@ -306,7 +288,6 @@ falco:
     rules_files:
       - /etc/falco/falco_rules.yaml
       - /etc/falco/falco_rules.local.yaml
-      - /etc/falco/k8s_audit_rules.yaml
       - /etc/falco/rules.d
 
     # -- Priority level
@@ -317,11 +298,11 @@ falco:
     json_include_output_property: true
     json_include_tags_property: true
 
-    # -- Metrics
+    # -- Falco's internal metrics. With output_rule they are sent as alerts, so the LLM would analyze them too
     metrics:
-      enabled: true
+      enabled: false
       interval: 1h
-      outputRule: true
+      output_rule: true
 
   # -- Falcoctl configuration for artifact management
   falcoctl:
@@ -411,6 +392,10 @@ loki:
   # -- Loki configuration
   loki:
     auth_enabled: false
+
+    # -- A single Loki instance can't satisfy the default of 3 and would reject every write
+    commonConfig:
+      replication_factor: 1
 
     # -- Schema config
     schemaConfig:
