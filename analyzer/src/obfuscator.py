@@ -18,14 +18,14 @@ class Obfuscator:
         "ipv6": re.compile(r'\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b'),
 
         # Kubernetes resources
-        "namespace": re.compile(r'(?:namespace|\bns)["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
-        "pod_name": re.compile(r'pod["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
-        "container_name": re.compile(r'container["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
-        "service_account": re.compile(r'serviceAccount["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
+        "namespace": re.compile(r'(?:namespace|\bns)["\s]*[:=]["\s]*([a-z0-9-]+)', re.IGNORECASE),
+        "pod_name": re.compile(r'pod["\s]*[:=]["\s]*([a-z0-9-]+)', re.IGNORECASE),
+        "container_name": re.compile(r'container["\s]*[:=]["\s]*([a-z0-9-]+)', re.IGNORECASE),
+        "service_account": re.compile(r'serviceAccount["\s]*[:=]["\s]*([a-z0-9-]+)', re.IGNORECASE),
 
         # User information
         "email": re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'),
-        "username": re.compile(r'(?:user|username)["\s:=]+([^\s"\',;()=]+)', re.IGNORECASE),
+        "username": re.compile(r'(?:user|username)["\s]*[:=]["\s]*([^\s"\',;()=]+)', re.IGNORECASE),
 
         # Paths and URLs
         "file_path": re.compile(r'(?:/[a-zA-Z0-9_.-]+)+'),
@@ -119,6 +119,10 @@ class Obfuscator:
         "k8s.node.name": "node-", "evt.hostname": "node-", "hostname": "node-",
     }
 
+    # Names that only appear inside request URIs and RBAC authorization reasons.
+    URI_NAMES = re.compile(r'/namespaces/([^/?\s"]+)(?:/[^/?\s"]+/([^/?\s"]+))?')
+    RBAC_NAMES = re.compile(r'\b(?:RoleBinding|ClusterRoleBinding|Role|ClusterRole|User|Group|ServiceAccount) "([^"]+)"')
+
     HASHED = re.compile(r'(?:^|:)(?:user|ns|pod|ctr|name|node|ip|ip6|email)-[0-9a-f]{12}(?![\w-])')
 
     # Well-known names that identify nobody and that analysis depends on.
@@ -161,7 +165,7 @@ class Obfuscator:
                     f":{self._hash_name(account, 'user-')}")
         if name.startswith("system:node:"):
             return f"system:node:{self._hash_name(name[len('system:node:'):], 'node-')}"
-        if name.startswith("system:"):
+        if name.startswith(("system:", "kubeadm:")):
             return name
         return self._hash_value(name, prefix)
 
@@ -177,6 +181,14 @@ class Obfuscator:
         """Map every name found in structured fields to its replacement."""
         names: Dict[str, str] = {}
         for key, value in data.items():
+            if isinstance(value, str):
+                for namespace, name in self.URI_NAMES.findall(value):
+                    names.setdefault(namespace, self._hash_name(namespace, "ns-"))
+                    names.setdefault(name, self._hash_name(name, "name-"))
+                for quoted in self.RBAC_NAMES.findall(value):
+                    # Service accounts are quoted as "name/namespace"
+                    for name in quoted.split("/"):
+                        names.setdefault(name, self._hash_name(name, "name-"))
             if isinstance(value, dict):
                 names.update(self._collect_names(value))
             elif key in self.NAME_FIELDS:

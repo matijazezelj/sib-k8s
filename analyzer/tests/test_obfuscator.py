@@ -312,6 +312,23 @@ class TestStructuredNames:
         result = Obfuscator(ObfuscationLevel.PARANOID).obfuscate_text("user=system:serviceaccount:prod:deployer ns=prod")
         assert "prod" not in result and "deployer" not in result
 
+    def test_names_only_in_uri(self):
+        fields = self.obfuscate(**{"ka.uri": "/api/v1/namespaces/acme/pods/web-1?watch=1"})
+        assert "acme" not in fields["ka.uri"] and "web-1" not in fields["ka.uri"]
+        assert fields["ka.uri"].endswith("?watch=1")
+
+    def test_names_only_in_rbac_reason(self):
+        reason = ('RBAC: allowed by ClusterRoleBinding "bot-admin" of ClusterRole "cluster-admin" '
+                  'to ServiceAccount "deploy-bot/acme"')
+        result = self.obfuscate(**{"ka.auth.reason": reason})["ka.auth.reason"]
+        for name in ("bot-admin", "deploy-bot", "acme"):
+            assert name not in result
+        assert 'ClusterRole "cluster-admin"' in result
+
+    def test_prose_is_not_mistaken_for_a_name(self):
+        text = "K8s Operation performed by user not in allowed list of users"
+        assert Obfuscator(ObfuscationLevel.PARANOID).obfuscate_text(text) == text
+
     def test_names_kept_at_standard(self):
         result = Obfuscator(ObfuscationLevel.STANDARD).obfuscate_alert(self.ALERT)
         assert result["output_fields"]["ka.user.name"] == "john.doe"
