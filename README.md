@@ -63,15 +63,18 @@ There are several tools in the Kubernetes security space. Here's how SIB-K8s com
 ## Quick Start
 
 ```bash
-# From local chart
-git clone https://github.com/matijazezelj/sib-k8s.git
-cd sib-k8s
-helm dependency update
+# Audit events only. Add --set falco.enabled=true for syscall monitoring too.
+helm install sib-k8s https://github.com/matijazezelj/sib-k8s/releases/download/v0.1.0/sib-k8s-0.1.0.tgz \
+  -f https://raw.githubusercontent.com/matijazezelj/sib-k8s/v0.1.0/values-k8saudit.yaml \
+  -n sib-k8s --create-namespace
 ```
 
+Or from a clone, which the other guides assume:
+
 ```bash
-# Generic Kubernetes (webhook), audit events only.
-# Add --set falco.enabled=true for syscall monitoring too.
+git clone --branch v0.1.0 https://github.com/matijazezelj/sib-k8s.git
+cd sib-k8s
+helm dependency build
 helm install sib-k8s . -f values-k8saudit.yaml -n sib-k8s --create-namespace
 ```
 

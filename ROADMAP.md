@@ -9,7 +9,7 @@ Planned improvements, roughly in priority order. Not a commitment — open an is
 ### Chart
 
 - **Cloud provider audit plugins** — native EKS (CloudWatch), GKE (Cloud Logging), and AKS (Event Hub) support. The values files (`values-eks.yaml`, `values-gke.yaml`, `values-aks.yaml`) are placeholders; nothing deploys the plugins yet.
-- **Helm chart on ArtifactHub** — publish to ArtifactHub with OCI registry support so users can install without cloning the repo
+- **Helm chart on ArtifactHub** — publish to ArtifactHub with OCI registry support
 - **Cert-manager integration** — auto-generate TLS certificate for the audit webhook receiver instead of requiring manual cert setup
 - **Horizontal pod autoscaling** for the analyzer service under alert bursts
 - **NetworkPolicy templates** — default-deny with explicit allow rules for all inter-component traffic

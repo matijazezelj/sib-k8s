@@ -7,14 +7,15 @@ title: Upgrade Guide
 
 ## General process
 
-1. Pull the latest chart:
+1. Check out the [release](https://github.com/matijazezelj/sib-k8s/releases) you want:
    ```bash
-   git pull origin main
+   git fetch --tags
+   git checkout v<version>
    ```
 
 2. Update chart dependencies:
    ```bash
-   helm dependency update
+   helm dependency build
    ```
 
 3. Upgrade the release:
@@ -29,14 +30,12 @@ title: Upgrade Guide
 
 ---
 
-The analyzer image tag defaults to `latest`, so restart the analyzer to pick up a new image:
+Each chart version uses the analyzer image with the same version.
 
-```bash
-kubectl rollout restart deploy/sib-k8s-analysis -n sib-k8s
-```
+## Version notes
 
-Version-specific notes will be added here from the first published release. Until then, check the
-[commit history](https://github.com/matijazezelj/sib-k8s/commits/main) before upgrading.
+0.1.0 is the first release. If you installed from `main` before it, uninstall and install again:
+upgrading from those versions is not tested.
 
 ---
 

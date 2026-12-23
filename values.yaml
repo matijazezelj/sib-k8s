@@ -170,7 +170,7 @@ analysis:
 
   image:
     repository: ghcr.io/matijazezelj/sib-k8s-analyzer
-    tag: latest
+    tag: "0.1.0"
     pullPolicy: Always
 
   # -- Service configuration
