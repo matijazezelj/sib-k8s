@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [0.1.0] - Unreleased
 
-First version. Nothing has been published yet.
+First version. The chart has not been released yet; the analyzer image is published as `latest`.
 
 ### Added
 - Umbrella Helm chart that wires together Falco, Falcosidekick, Loki and Grafana
