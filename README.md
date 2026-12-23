@@ -57,7 +57,7 @@ There are several tools in the Kubernetes security space. Here's how SIB-K8s com
 
 - Kubernetes 1.25+, with access to the API server's flags (for audit events)
 - Helm 3.x
-- Linux kernel 5.8+ (for `modern_ebpf` syscall driver)
+- Linux kernel 5.8+ for syscall monitoring (`modern_ebpf` driver). The bundled Falco 0.40.0 does not start on kernel 7.0
 - LLM provider access (Ollama, OpenAI, or Anthropic)
 
 ## Quick Start
@@ -138,7 +138,7 @@ analysis:
 Not covered at any level:
 
 - File paths, command lines, image names and high-entropy strings
-- Names that appear only in free text, such as a role binding quoted in an authorization reason
+- Names that appear only in free text, outside structured fields, request URLs, `label=name` pairs and authorization reasons
 
 Below `paranoid`, all names are sent as they are, including Kubernetes Secret names. Hashes use a random salt that changes when the analyzer restarts, so the same value hashes differently afterwards.
 
