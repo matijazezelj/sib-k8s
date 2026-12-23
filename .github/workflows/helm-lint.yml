@@ -22,6 +22,7 @@ on:
       - 'values*.yaml'
       - 'templates/**'
       - 'rules/**'
+      - '.github/workflows/helm-lint.yml'
 
 permissions:
   contents: read
