@@ -257,7 +257,7 @@ class TestStructuredNames:
         "rule": "Create Privileged Pod",
         "priority": "Warning",
         "source": "k8s_audit",
-        "hostname": "node-7.corp",
+        "hostname": "kworker-7.corp",
         "output": "Pod started (user=john.doe pod=web-7d9 ns=prod target=web-7d9/pods "
                   "uri=/api/v1/namespaces/prod/pods/web-7d9)",
         "output_fields": {
@@ -278,7 +278,7 @@ class TestStructuredNames:
 
     def test_names_do_not_survive_anywhere(self):
         result = str(Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(self.ALERT))
-        for name in ("john", "doe", "prod", "web-7d9", "3ad7b26ded6d", "node-7", "corp"):
+        for name in ("john", "doe", "prod", "web-7d9", "3ad7b26ded6d", "kworker-7", "corp"):
             assert name not in result
 
     def test_same_name_has_same_hash_in_field_and_text(self):
