@@ -3,12 +3,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Helm](https://img.shields.io/badge/Helm-3.x-blue.svg)](https://helm.sh)
 
-SIEM in a Box for Kubernetes — an umbrella Helm chart that combines [Falco](https://falco.org/) runtime detection with AI-powered alert analysis. Supports AWS EKS, Google GKE, Azure AKS, and generic Kubernetes clusters.
+SIEM in a Box for Kubernetes — an umbrella Helm chart that combines [Falco](https://falco.org/) runtime detection with AI-powered alert analysis. Collects Kubernetes audit events through a webhook, so it needs a cluster where you can configure the API server.
 
 ## Architecture
 
 ```
-K8s Audit Sources (webhook / CloudWatch / Cloud Logging / Event Hub)
+     K8s API server (audit webhook)
                     ↓
               Falco (detection)
                     ↓
@@ -25,10 +25,10 @@ K8s Audit Sources (webhook / CloudWatch / Cloud Logging / Event Hub)
 
 ## Features
 
-- **K8s audit log collection** — webhook receiver for generic Kubernetes clusters; cloud provider plugins (EKS, GKE, AKS) on the roadmap
+- **K8s audit log collection** — webhook receiver for clusters where you control the API server; EKS, GKE and AKS are on the [roadmap](ROADMAP.md)
 - **Runtime detection** — syscall monitoring with Falco (eBPF)
-- **AI analysis** — privacy-preserving alert analysis with MITRE ATT&CK mapping
-- **Obfuscation** — three levels (minimal / standard / paranoid) to protect sensitive data before LLM calls
+- **AI analysis** — LLM analysis of alerts, with MITRE ATT&CK techniques looked up by rule name
+- **Obfuscation** — three levels (minimal / standard / paranoid) applied before LLM calls; see [what each one covers](#obfuscation-levels)
 - **Dashboards** — pre-built Grafana dashboards for security events and audit logs
 - **Alert routing** — Falcosidekick integration (Slack, Teams, PagerDuty, etc.)
 
@@ -41,8 +41,8 @@ There are several tools in the Kubernetes security space. Here's how SIB-K8s com
 | Deployment | Single Helm chart | Manual wiring | SaaS / agent | SaaS / operator | Server + agents |
 | AI analysis | Built-in (Ollama, OpenAI, Anthropic) | None | Proprietary | None | None |
 | Privacy obfuscation | Yes (3 levels) | N/A | No (data sent to vendor) | No | No |
-| Multi-cloud audit | EKS, GKE, AKS, webhook | Plugin per cloud | EKS, GKE | EKS, GKE, AKS | Manual config |
-| MITRE ATT&CK mapping | Automatic (AI) | Manual rules | Yes | Yes | Yes |
+| Kubernetes audit | Webhook only | Plugin per cloud | EKS, GKE | EKS, GKE, AKS | Manual config |
+| MITRE ATT&CK mapping | Built-in rule mapping | Manual rules | Yes | Yes | Yes |
 | Dashboards | Included (Grafana) | BYO | Proprietary | Proprietary | Included |
 | Cost | Free / open source | Free / open source | Commercial | Commercial | Free / commercial |
 | Self-hosted LLM | Yes (Ollama) | N/A | No | No | No |
@@ -50,13 +50,12 @@ There are several tools in the Kubernetes security space. Here's how SIB-K8s com
 **Key differentiators:**
 
 - **One `helm install`** — Falco, Falcosidekick, Loki, Grafana, and the AI analyzer are deployed and wired together automatically. No manual plumbing.
-- **Privacy-first AI** — alerts are obfuscated before reaching any LLM. Sensitive data (IPs, secrets, hostnames) never leaves your control at standard/paranoid levels.
-- **Bring your own LLM** — run Ollama in-cluster for fully air-gapped analysis, or use OpenAI/Anthropic when that's acceptable.
-- **Cloud-native audit out of the box** — switch between webhook, CloudWatch, Cloud Logging, or Event Hub by changing a single value.
+- **Privacy-first AI** — known secret formats are redacted at every level before an alert reaches the LLM, and IPs, emails and AWS ARNs are hashed from `standard` up. Some fields are not covered, so check the [obfuscation levels](#obfuscation-levels) before using a hosted LLM.
+- **Bring your own LLM** — point it at your own Ollama to keep alerts in-house, or use OpenAI/Anthropic when that's acceptable. The chart does not deploy Ollama.
 
 ## Prerequisites
 
-- Kubernetes 1.25+
+- Kubernetes 1.25+, with access to the API server's flags (for audit events)
 - Helm 3.x
 - Linux kernel 5.8+ (for `modern_ebpf` syscall driver)
 - LLM provider access (Ollama, OpenAI, or Anthropic)
@@ -75,21 +74,27 @@ helm dependency update
 helm install sib-k8s . -f values-k8saudit.yaml -n sib-k8s --create-namespace
 ```
 
-Then configure your API server to send audit events to the webhook — see [docs/cloud-agnostic-scenarios.md](docs/cloud-agnostic-scenarios.md) for per-provider setup (EKS, GKE, AKS, Talos).
+Then configure your API server to send audit events to the webhook — see [Audit Setup](docs/cloud-agnostic-scenarios.md), or [Talos Audit Setup](docs/talos-audit-setup.md) for Talos Linux.
+
+The chart assumes the release is named `sib-k8s`. With another name, also set `falco.falco.http_output.url`, `falcosidekick.config.loki.hostport` and `falcosidekick.config.webhook.address`.
 
 ## Configuration
 
 ### Audit Plugin
 
-The default mode is `k8saudit` (webhook). Your API server posts audit events to the in-cluster receiver.
+Audit events arrive through the `k8saudit` webhook: the API server posts them to the in-cluster receiver.
 
-| Provider | How to route audit logs |
-|----------|------------------------|
-| Generic K8s | Configure `--audit-webhook-config-file` on kube-apiserver |
-| AWS EKS | Enable CloudWatch audit logs, forward to webhook via Fluentbit/Vector |
-| Google GKE | Cloud Logging → Pub/Sub → webhook forwarder |
-| Azure AKS | Diagnostic settings → Event Hub → webhook forwarder |
-| Talos Linux | See [docs/talos-audit-setup.md](docs/talos-audit-setup.md) |
+| Cluster | Audit events |
+|---------|--------------|
+| Self-managed (kubeadm, k3s, RKE2, ...) | Supported, see [Audit Setup](docs/cloud-agnostic-scenarios.md) |
+| Talos Linux | Supported with some config formats, see [Talos Audit Setup](docs/talos-audit-setup.md) |
+| EKS, GKE, AKS | Not supported yet: you can't set the API server's webhook flags there |
+
+`auditPlugin.type`, `auditPlugin.version`, `auditPlugin.rulesVersion` and the `k8sauditEks` / `k8sauditGke` / `k8sauditAks` settings have no effect on what is deployed. Plugin and rule versions are fixed in the chart.
+
+### Syscall Monitoring
+
+The Falco DaemonSet is controlled by `falco.enabled`. For an audit-only install, set `falco.enabled=false`; setting `syscallMonitoring.enabled=false` does not remove it.
 
 ### Analysis Service
 
@@ -108,7 +113,7 @@ analysis:
 For OpenAI/Anthropic, provide an API key via a Kubernetes secret:
 
 ```bash
-kubectl create secret generic openai-secret --from-literal=api-key=sk-xxx
+kubectl create secret generic openai-secret -n sib-k8s --from-literal=api-key=sk-xxx
 ```
 
 ```yaml
@@ -123,11 +128,19 @@ analysis:
 
 ### Obfuscation Levels
 
-| Level | What's Obfuscated |
-|-------|-------------------|
-| `minimal` | API keys, tokens, passwords |
-| `standard` | + IPs, hostnames, usernames, container IDs |
-| `paranoid` | + file paths, high-entropy strings |
+| Level | What it changes |
+|-------|-----------------|
+| `minimal` | Redacts secrets: cloud, Git hosting and SaaS keys, JWTs, bearer and basic auth, private keys, database URIs with credentials, `password=`, `token=` and `api_key=` style fields |
+| `standard` | + hashes IPv4 and full-length IPv6 addresses, email addresses and AWS ARNs |
+| `paranoid` | + hashes URLs, and names written as `namespace=`, `pod=`, `container=` or `user=` in text |
+
+Not covered at any level:
+
+- Hostnames, container IDs, file paths and other high-entropy strings
+- Names in structured alert fields, such as `ka.user.name` or `k8s.pod.name`: `paranoid` only matches names labelled inside a text value
+- Kubernetes Secret names, which are kept for analysis
+
+If those are sensitive in your environment, use a self-hosted LLM.
 
 ### Accessing Services
 
@@ -155,11 +168,14 @@ curl http://localhost:8080/health
 | File | Purpose |
 |------|---------|
 | `values.yaml` | Defaults — all options documented |
-| `values-k8saudit.yaml` | Generic Kubernetes (webhook) — start here |
+| `values-k8saudit.yaml` | Kubernetes audit webhook — start here |
+| `values-eks.yaml`, `values-gke.yaml`, `values-aks.yaml` | Placeholders for planned cloud support; they currently deploy the webhook receiver |
 
 ## Security
 
-All containers run with a hardened security context (`runAsNonRoot`, `readOnlyRootFilesystem`, `drop ALL` capabilities, `seccompProfile: RuntimeDefault`). The only exception is `hostNetwork` for the webhook receiver, which is required for API server connectivity. See `.trivyignore` for documented exceptions.
+The analyzer and the audit webhook receiver run with a hardened security context (`runAsNonRoot`, `readOnlyRootFilesystem`, `drop ALL` capabilities, `seccompProfile: RuntimeDefault`). The webhook receiver also uses `hostNetwork` so the API server can reach it, and it accepts unauthenticated requests: restrict ports 9765 and 30007 to your control plane nodes.
+
+Pods from the dependency charts use those charts' settings. In particular, the Falco DaemonSet runs privileged, which syscall monitoring needs. See `.trivyignore` for documented scan exceptions.
 
 ```bash
 # Scan for vulnerabilities
@@ -168,7 +184,7 @@ trivy fs --scanners vuln,secret,misconfig .
 
 ## Documentation
 
-- [Cloud-Agnostic Deployment Scenarios](docs/cloud-agnostic-scenarios.md) — API server webhook setup for EKS, GKE, AKS, and generic clusters
+- [Audit Setup](docs/cloud-agnostic-scenarios.md) — API server webhook setup, and the status of EKS, GKE and AKS
 - [Talos Audit Setup](docs/talos-audit-setup.md) — configuring audit webhooks on Talos Linux
 - [Upgrade Guide](docs/upgrade.md) — version-specific upgrade instructions
 - [Changelog](CHANGELOG.md) — full version history

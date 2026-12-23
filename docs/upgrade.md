@@ -31,6 +31,26 @@ title: Upgrade Guide
 
 ## Version-specific notes
 
+### Unreleased
+
+**EKS, GKE and AKS audit plugins removed**
+
+The native cloud plugins added in 0.2.0 are no longer deployed. `auditPlugin.type` and the
+`k8sauditEks`, `k8sauditGke` and `k8sauditAks` settings are ignored, and every values file deploys the
+webhook receiver. Commit `0df185a` is the last one that configured the cloud plugins. See
+[Audit Setup](cloud-agnostic-scenarios.md#eks-gke-and-aks).
+
+**Analyzer image**
+
+The analyzer now redacts more secret formats. The default image tag is `latest`, so restart the
+deployment to pick it up:
+
+```bash
+kubectl rollout restart deploy/sib-k8s-analysis -n sib-k8s
+```
+
+---
+
 ### 0.3.0
 
 No breaking changes. Upgrade with the standard process above.
@@ -85,5 +105,5 @@ helm rollback sib-k8s <revision> -n sib-k8s
 ## Getting help
 
 - Run `kubectl get events -n sib-k8s` to diagnose pod failures
-- See [Troubleshooting](troubleshooting.md) for common issues
+- See [Audit Setup troubleshooting](cloud-agnostic-scenarios.md#troubleshooting) if audit events don't arrive
 - Open an issue at [github.com/matijazezelj/sib-k8s](https://github.com/matijazezelj/sib-k8s/issues)

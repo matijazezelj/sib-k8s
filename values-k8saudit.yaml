@@ -27,8 +27,7 @@ auditPlugin:
     # SSL certificate path (optional, for HTTPS webhook)
     # sslCertificate: "/etc/falco/certs/server.pem"
 
-# Disable syscall monitoring for audit-only deployment
-# Set to true if you want both syscall and audit monitoring
+# Shown in the install notes only. For an audit-only deployment, set falco.enabled=false
 syscallMonitoring:
   enabled: false
 
@@ -109,10 +108,7 @@ analysis:
 #    clusters:
 #      - name: falco
 #        cluster:
-#          server: http://<FALCO_SERVICE_IP>:9765/k8s-audit
-#          # For HTTPS:
-#          # server: https://<FALCO_SERVICE_IP>:9765/k8s-audit
-#          # certificate-authority: /etc/kubernetes/pki/falco-ca.crt
+#          server: http://<NODE_IP>:30007/k8s-audit
 #    contexts:
 #      - name: default
 #        context:
@@ -135,7 +131,7 @@ analysis:
 # 6. Install the chart:
 #    helm install sib-k8s . -f values-k8saudit.yaml -n sib-k8s --create-namespace
 #
-# 7. Get the Falco service IP for the webhook configuration:
-#    kubectl get svc -n sib-k8s -l app.kubernetes.io/name=falco
+# 7. Check the webhook receiver and its NodePort:
+#    kubectl get svc,pods -n sib-k8s -l app.kubernetes.io/component=k8saudit
 #
 # =============================================================================

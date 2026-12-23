@@ -4,16 +4,11 @@ Planned improvements, roughly in priority order. Not a commitment — open an is
 
 ---
 
-## In Progress
-
-- **Cloud provider audit plugins** — native EKS (CloudWatch), GKE (Cloud Logging), and AKS (Event Hub) plugin support without a webhook forwarder. Values files (`values-eks.yaml`, `values-gke.yaml`, `values-aks.yaml`) exist as templates; the deployment wiring is pending.
-
----
-
 ## Planned
 
 ### Chart
 
+- **Cloud provider audit plugins** — native EKS (CloudWatch), GKE (Cloud Logging), and AKS (Event Hub) support. The values files (`values-eks.yaml`, `values-gke.yaml`, `values-aks.yaml`) are placeholders; nothing deploys the plugins yet.
 - **Helm chart on ArtifactHub** — publish to ArtifactHub with OCI registry support so users can install without cloning the repo
 - **Cert-manager integration** — auto-generate TLS certificate for the audit webhook receiver instead of requiring manual cert setup
 - **Horizontal pod autoscaling** for the analyzer service under alert bursts
@@ -23,7 +18,6 @@ Planned improvements, roughly in priority order. Not a commitment — open an is
 
 - **Streaming analysis** — Server-Sent Events endpoint so Grafana can show analysis results in real time without polling
 - **Alert deduplication** — group repeated alerts before sending to LLM to reduce token usage
-- **Structured MITRE output** — return ATT&CK technique IDs as machine-readable JSON fields, not just in prose
 - **Feedback loop** — mark analysis results as false positive / confirmed from Grafana and feed back to improve future prompts
 
 ### Observability
@@ -34,7 +28,6 @@ Planned improvements, roughly in priority order. Not a commitment — open an is
 
 ### Security
 
-- **SBOM generation** — produce a Software Bill of Materials for the analyzer image on every release
 - **Signed images** — cosign signatures for the analyzer container image
 
 ---

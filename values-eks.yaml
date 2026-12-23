@@ -1,7 +1,8 @@
 # SIB-K8s Values for AWS EKS
 # ==========================
-# This file configures SIB-K8s to use the k8saudit-eks plugin
-# to collect Kubernetes audit logs from AWS CloudWatch
+# PLACEHOLDER: AWS EKS audit logs are not supported yet. The chart ignores the
+# auditPlugin settings below and deploys the webhook receiver instead, which
+# a managed API server can't be configured to use. See docs/cloud-agnostic-scenarios.md.
 
 auditPlugin:
   # Use EKS-specific plugin
@@ -36,8 +37,7 @@ auditPlugin:
     # The service account will be annotated with this role
     # iamRoleArn: "arn:aws:iam::123456789012:role/falco-eks-audit-role"
 
-# Disable syscall monitoring for audit-only deployment
-# Set to true if you want both syscall and audit monitoring
+# Shown in the install notes only. For an audit-only deployment, set falco.enabled=false
 syscallMonitoring:
   enabled: false
 

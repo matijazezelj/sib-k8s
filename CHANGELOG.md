@@ -8,8 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
-- Simplified k8saudit deployment to webhook mode only (cloud plugins moved to dedicated values files)
+- k8saudit is webhook-only: the EKS, GKE and AKS plugins added in 0.2.0 are no longer deployed
 - Project license is now MIT; the Falco rules in `rules/` remain Apache-2.0
+- GitHub Actions are pinned to commit SHAs, and analyzer tests must pass before an image is published
+- Docs corrected to match what the chart and analyzer do
+
+### Fixed
+- Analyzer redacts many more secret formats at every obfuscation level, including generic API key and token fields
+- The alert's `output` text is now obfuscated instead of being passed through unchanged
+- Talos audit setup: the documented patch was rejected by `talosctl`
 
 ---
 
