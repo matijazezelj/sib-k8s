@@ -288,7 +288,6 @@ falco:
     rules_files:
       - /etc/falco/falco_rules.yaml
       - /etc/falco/falco_rules.local.yaml
-      - /etc/falco/k8s_audit_rules.yaml
       - /etc/falco/rules.d
 
     # -- Priority level
@@ -299,11 +298,11 @@ falco:
     json_include_output_property: true
     json_include_tags_property: true
 
-    # -- Metrics
+    # -- Falco's internal metrics. With output_rule they are sent as alerts, so the LLM would analyze them too
     metrics:
-      enabled: true
+      enabled: false
       interval: 1h
-      outputRule: true
+      output_rule: true
 
   # -- Falcoctl configuration for artifact management
   falcoctl:

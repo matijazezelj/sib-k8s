@@ -57,7 +57,7 @@ There are several tools in the Kubernetes security space. Here's how SIB-K8s com
 
 - Kubernetes 1.25+, with access to the API server's flags (for audit events)
 - Helm 3.x
-- Linux kernel 5.8+ for syscall monitoring (`modern_ebpf` driver). The bundled Falco 0.40.0 does not start on kernel 7.0
+- Linux kernel 5.8+ for syscall monitoring (`modern_ebpf` driver)
 - LLM provider access (Ollama, OpenAI, or Anthropic)
 
 ## Quick Start
@@ -160,7 +160,7 @@ curl http://localhost:8080/health
 
 | Chart | Version | Repository |
 |-------|---------|------------|
-| Falco | 4.20.0 | falcosecurity |
+| Falco | 9.2.2 | falcosecurity |
 | Falcosidekick | 0.9.5 | falcosecurity |
 | Loki | 6.24.0 | grafana |
 | Grafana | 8.8.2 | grafana |

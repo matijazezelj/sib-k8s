@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: falcoctl-artifact-install
-          image: docker.io/falcosecurity/falcoctl:0.11.0
+          image: docker.io/falcosecurity/falcoctl:0.14.3
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -67,7 +67,7 @@ spec:
               mountPath: /tmp
       containers:
         - name: falco-k8saudit
-          image: docker.io/falcosecurity/falco:0.40.0-debian
+          image: docker.io/falcosecurity/falco:0.45.2
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

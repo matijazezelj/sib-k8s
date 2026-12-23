@@ -17,10 +17,10 @@ data:
         pluginsDir: /plugins
         rulesfilesDir: /rulesfiles
         refs:
-          - k8saudit:0.11
-          - k8saudit-rules:0.11
-          # Newer 0.7.x releases need a newer Falco than the one deployed here
-          - json:0.7.0
+          # Exact versions: a newer plugin can need a newer Falco than the one deployed here
+          - k8saudit:0.18.0
+          - k8saudit-rules:0.18.0
+          - json:0.7.4
         resolveDeps: true
     indexes:
       - name: falcosecurity

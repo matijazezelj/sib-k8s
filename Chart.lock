@@ -1,7 +1,7 @@
 dependencies:
 - name: falco
   repository: https://falcosecurity.github.io/charts
-  version: 4.20.0
+  version: 9.2.2
 - name: falcosidekick
   repository: https://falcosecurity.github.io/charts
   version: 0.9.5
@@ -11,5 +11,5 @@ dependencies:
 - name: grafana
   repository: https://grafana.github.io/helm-charts
   version: 8.8.2
-digest: sha256:f962c12f477079914a1b65176347b978672c9e58bf65de74ad8673fe3f990e4c
-generated: "2026-01-09T23:21:09.32745+01:00"
+digest: sha256:9489bfb14bffe4f111fbf55e7d3f1f646bfc0376080cde6a7272fe30342a19a3
+generated: "2026-12-23T21:48:47.826135716Z"
