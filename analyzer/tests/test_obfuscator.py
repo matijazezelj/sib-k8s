@@ -127,6 +127,11 @@ class TestIPObfuscation:
         assert len(tokens) == 2
         assert tokens[0] == tokens[1]
 
+    def test_hashes_cannot_be_precomputed(self):
+        text = "from 10.0.0.1"
+        assert (Obfuscator(ObfuscationLevel.STANDARD).obfuscate_text(text)
+                != Obfuscator(ObfuscationLevel.STANDARD).obfuscate_text(text))
+
     def test_different_ips_different_hashes(self):
         o = Obfuscator(ObfuscationLevel.STANDARD)
         result = o.obfuscate_text("from 10.0.0.1 to 10.0.0.2")
@@ -241,6 +246,79 @@ class TestObfuscateAlert:
         o = Obfuscator(ObfuscationLevel.MINIMAL)
         result = o.obfuscate_alert(alert)
         assert "AKIAIOSFODNN7EXAMPLE" not in result["output"]
+
+
+# ---------------------------------------------------------------------------
+# Names in structured fields (paranoid)
+# ---------------------------------------------------------------------------
+
+class TestStructuredNames:
+    ALERT = {
+        "rule": "Create Privileged Pod",
+        "priority": "Warning",
+        "source": "k8s_audit",
+        "hostname": "node-7.corp",
+        "output": "Pod started (user=john.doe pod=web-7d9 ns=prod target=web-7d9/pods "
+                  "uri=/api/v1/namespaces/prod/pods/web-7d9)",
+        "output_fields": {
+            "ka.user.name": "john.doe",
+            "ka.target.namespace": "prod",
+            "ka.target.name": "web-7d9",
+            "ka.target.resource": "pods",
+            "ka.verb": "create",
+            "ka.auth.reason": 'RBAC: allowed by RoleBinding "dev" to User "john.doe"',
+            "k8s.pod.name": None,
+            "container.id": "3ad7b26ded6d",
+        },
+    }
+
+    def obfuscate(self, **fields):
+        return Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(
+            {"output": "", "output_fields": fields})["output_fields"]
+
+    def test_names_do_not_survive_anywhere(self):
+        result = str(Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(self.ALERT))
+        for name in ("john", "doe", "prod", "web-7d9", "3ad7b26ded6d", "node-7", "corp"):
+            assert name not in result
+
+    def test_same_name_has_same_hash_in_field_and_text(self):
+        result = Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(self.ALERT)
+        fields = result["output_fields"]
+        assert f"user={fields['ka.user.name']} " in result["output"]
+        assert f"ns={fields['ka.target.namespace']} " in result["output"]
+        assert f"/namespaces/{fields['ka.target.namespace']}/pods/" in result["output"]
+
+    def test_analysis_fields_kept(self):
+        result = Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(self.ALERT)
+        assert result["rule"] == "Create Privileged Pod"
+        assert result["output_fields"]["ka.verb"] == "create"
+        assert result["output_fields"]["ka.target.resource"] == "pods"
+
+    def test_service_account_keeps_shape(self):
+        name = self.obfuscate(**{"ka.user.name": "system:serviceaccount:prod:deployer"})["ka.user.name"]
+        assert name.startswith("system:serviceaccount:ns-")
+        assert "prod" not in name and "deployer" not in name
+
+    @pytest.mark.parametrize("name", ["system:anonymous", "system:serviceaccount:kube-system:default", "root"])
+    def test_builtin_identities_kept(self, name):
+        assert self.obfuscate(**{"ka.user.name": name})["ka.user.name"] == name
+
+    def test_name_is_not_replaced_inside_longer_word(self):
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        result = o.obfuscate_alert({"output": "webhook web-server web", "output_fields": {"ka.target.name": "web"}})
+        assert result["output"].startswith("webhook web-server name-")
+
+    def test_labelled_service_account_in_plain_text(self):
+        result = Obfuscator(ObfuscationLevel.PARANOID).obfuscate_text("user=system:serviceaccount:prod:deployer ns=prod")
+        assert "prod" not in result and "deployer" not in result
+
+    def test_names_kept_at_standard(self):
+        result = Obfuscator(ObfuscationLevel.STANDARD).obfuscate_alert(self.ALERT)
+        assert result["output_fields"]["ka.user.name"] == "john.doe"
+
+    def test_original_alert_not_mutated(self):
+        Obfuscator(ObfuscationLevel.PARANOID).obfuscate_alert(self.ALERT)
+        assert self.ALERT["output_fields"]["ka.user.name"] == "john.doe"
 
 
 # ---------------------------------------------------------------------------

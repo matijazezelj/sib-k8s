@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import secrets
 from typing import Any, Dict, Optional
 
 from .config import ObfuscationLevel, settings
@@ -17,14 +18,14 @@ class Obfuscator:
         "ipv6": re.compile(r'\b(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\b'),
 
         # Kubernetes resources
-        "namespace": re.compile(r'namespace["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
+        "namespace": re.compile(r'(?:namespace|\bns)["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
         "pod_name": re.compile(r'pod["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
         "container_name": re.compile(r'container["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
         "service_account": re.compile(r'serviceAccount["\s:=]+([a-z0-9-]+)', re.IGNORECASE),
 
         # User information
         "email": re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'),
-        "username": re.compile(r'(?:user|username)["\s:=]+([a-zA-Z0-9_-]+)', re.IGNORECASE),
+        "username": re.compile(r'(?:user|username)["\s:=]+([^\s"\',;()=]+)', re.IGNORECASE),
 
         # Paths and URLs
         "file_path": re.compile(r'(?:/[a-zA-Z0-9_.-]+)+'),
@@ -108,15 +109,32 @@ class Obfuscator:
         "output_fields.ka.verb", "output_fields.ka.target.resource",
     }
     
+    # Structured fields that hold a name, hashed at the paranoid level.
+    NAME_FIELDS = {
+        "ka.user.name": "user-", "user.name": "user-", "user.loginname": "user-",
+        "ka.target.namespace": "ns-", "k8s.ns.name": "ns-",
+        "k8s.pod.name": "pod-", "container.name": "ctr-", "container.id": "ctr-",
+        "ka.target.name": "name-", "ka.resp.name": "name-", "ka.req.configmap.name": "name-",
+        "ka.req.binding.role": "name-", "ka.req.binding.subjects": "name-",
+        "k8s.node.name": "node-", "evt.hostname": "node-", "hostname": "node-",
+    }
+
+    HASHED = re.compile(r'(?:^|:)(?:user|ns|pod|ctr|name|node|ip|ip6|email)-[0-9a-f]{12}(?![\w-])')
+
+    # Well-known names that identify nobody and that analysis depends on.
+    BUILTIN_NAMES = {
+        "kube-system", "kube-public", "kube-node-lease", "default",
+        "root", "cluster-admin", "host", "<NA>", "N/A", "",
+    }
+
     def __init__(self, level: Optional[ObfuscationLevel] = None):
         """Initialize obfuscator with specified level."""
         self.level = level or settings.obfuscation_level
         self._hash_salt = self._generate_salt()
 
     def _generate_salt(self) -> str:
-        """Generate a consistent salt for hashing."""
-        # In production, this should be a persistent secret
-        return "sib-k8s-obfuscator-salt"
+        """Generate a salt for hashing, random so hashes can't be reversed by guessing inputs."""
+        return secrets.token_hex(16)
 
     def _hash_value(self, value: str, prefix: str = "") -> str:
         """Create a consistent hash for a value."""
@@ -132,6 +150,63 @@ class Obfuscator:
             except re.error:
                 pass
         return text
+
+    def _hash_name(self, name: str, prefix: str) -> str:
+        """Hash a name, keeping built-in names and the shape of Kubernetes identities."""
+        if name in self.BUILTIN_NAMES:
+            return name
+        if name.startswith("system:serviceaccount:"):
+            namespace, _, account = name[len("system:serviceaccount:"):].partition(":")
+            return (f"system:serviceaccount:{self._hash_name(namespace, 'ns-')}"
+                    f":{self._hash_name(account, 'user-')}")
+        if name.startswith("system:node:"):
+            return f"system:node:{self._hash_name(name[len('system:node:'):], 'node-')}"
+        if name.startswith("system:"):
+            return name
+        return self._hash_value(name, prefix)
+
+    def _hash_labelled(self, match: "re.Match[str]", prefix: str) -> str:
+        """Hash the name in a `label=name` match, unless it is already hashed."""
+        name = match.group(1)
+        if self.HASHED.search(name):
+            return match.group(0)
+        label = match.group(0)[:match.start(1) - match.start(0)]
+        return label + self._hash_name(name, prefix)
+
+    def _collect_names(self, data: Dict[str, Any]) -> Dict[str, str]:
+        """Map every name found in structured fields to its replacement."""
+        names: Dict[str, str] = {}
+        for key, value in data.items():
+            if isinstance(value, dict):
+                names.update(self._collect_names(value))
+            elif key in self.NAME_FIELDS:
+                for name in value if isinstance(value, list) else [value]:
+                    if not isinstance(name, str):
+                        continue
+                    names[name] = self._hash_name(name, self.NAME_FIELDS[key])
+                    if name.startswith("system:serviceaccount:"):
+                        namespace, _, account = name[len("system:serviceaccount:"):].partition(":")
+                        names.setdefault(namespace, self._hash_name(namespace, "ns-"))
+                        names.setdefault(account, self._hash_name(account, "user-"))
+                    elif name.startswith("system:node:"):
+                        node = name[len("system:node:"):]
+                        names.setdefault(node, self._hash_name(node, "node-"))
+        return {name: new for name, new in names.items() if name != new}
+
+    def _replace_names(self, data: Any, names: Dict[str, str], path: str = "") -> Any:
+        """Replace known names wherever they appear, except in preserved fields."""
+        if path in self.PRESERVE_FIELDS:
+            return data
+        if isinstance(data, dict):
+            return {k: self._replace_names(v, names, f"{path}.{k}" if path else k)
+                    for k, v in data.items()}
+        if isinstance(data, list):
+            return [self._replace_names(item, names, path) for item in data]
+        if isinstance(data, str) and names:
+            # Longest first, so a name never matches inside a longer one.
+            pattern = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+            return re.sub(rf"(?<![\w-])(?:{pattern})(?![\w-])", lambda m: names[m.group(0)], data)
+        return data
 
     def _obfuscate_minimal(self, text: str) -> str:
         """Minimal obfuscation - only secrets and tokens."""
@@ -171,29 +246,13 @@ class Obfuscator:
         """Paranoid obfuscation - all identifiable information."""
         text = self._obfuscate_standard(text)
         
-        # Hash namespaces (preserve system namespaces)
-        def obfuscate_namespace(match):
-            ns = match.group(1)
-            if ns in ("kube-system", "kube-public", "default", "kube-node-lease"):
-                return match.group(0)
-            return match.group(0).replace(ns, self._hash_value(ns, "ns-"))
-        
-        text = self.PATTERNS["namespace"].sub(obfuscate_namespace, text)
-        
-        # Hash pod names
-        text = self.PATTERNS["pod_name"].sub(
-            lambda m: m.group(0).replace(m.group(1), self._hash_value(m.group(1), "pod-")), text
-        )
-        
-        # Hash container names
-        text = self.PATTERNS["container_name"].sub(
-            lambda m: m.group(0).replace(m.group(1), self._hash_value(m.group(1), "ctr-")), text
-        )
-        
-        # Hash usernames
-        text = self.PATTERNS["username"].sub(
-            lambda m: m.group(0).replace(m.group(1), self._hash_value(m.group(1), "user-")), text
-        )
+        for key, prefix in (
+            ("namespace", "ns-"), ("pod_name", "pod-"),
+            ("container_name", "ctr-"), ("username", "user-"),
+        ):
+            text = self.PATTERNS[key].sub(
+                lambda m: self._hash_labelled(m, prefix), text
+            )
         
         # Obfuscate URLs (preserve protocol and structure)
         def obfuscate_url(match):
@@ -247,6 +306,9 @@ class Obfuscator:
     
     def obfuscate_alert(self, alert: Dict[str, Any]) -> Dict[str, Any]:
         """Obfuscate a Falco alert while preserving analysis-critical fields."""
+        if self.level == ObfuscationLevel.PARANOID:
+            # Before the text patterns run, so names are matched whole.
+            alert = self._replace_names(alert, self._collect_names(alert))
         return self.obfuscate_dict(alert)
 
 
