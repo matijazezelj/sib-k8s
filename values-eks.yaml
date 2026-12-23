@@ -37,10 +37,6 @@ auditPlugin:
     # The service account will be annotated with this role
     # iamRoleArn: "arn:aws:iam::123456789012:role/falco-eks-audit-role"
 
-# Shown in the install notes only. For an audit-only deployment, set falco.enabled=false
-syscallMonitoring:
-  enabled: false
-
 # Falco configuration
 falco:
   enabled: true

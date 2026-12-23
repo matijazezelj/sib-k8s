@@ -13,11 +13,11 @@ App Version: {{ .Chart.AppVersion }}
 ================================================================================
 
 K8s Audit Plugin Type: {{ .Values.auditPlugin.type }}
-Syscall Monitoring: {{ if .Values.syscallMonitoring.enabled }}Enabled ({{ .Values.syscallMonitoring.driverKind }}){{ else }}Disabled{{ end }}
+Syscall Monitoring: {{ if .Values.falco.enabled }}Enabled ({{ .Values.falco.driver.kind }}){{ else }}Disabled{{ end }}
 
 Components Deployed:
 {{- if .Values.falco.enabled }}
-  ✓ Falco ({{ include "sib-k8s.falco.controllerKind" . }})
+  ✓ Falco ({{ .Values.falco.controller.kind }})
 {{- end }}
 {{- if .Values.falcosidekick.enabled }}
   ✓ Falcosidekick

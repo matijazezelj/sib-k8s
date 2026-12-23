@@ -159,22 +159,6 @@ auditPlugin:
     connectionString: ""
 
 # =============================================================================
-# Syscall Monitoring Configuration
-# =============================================================================
-syscallMonitoring:
-  # -- Shown in the install notes only. To remove the Falco DaemonSet, set falco.enabled=false
-  enabled: true
-
-  # -- Driver type: auto, kmod, ebpf, modern_ebpf
-  driverKind: modern_ebpf
-
-  # -- Buffer size preset (1-8, higher = more memory but fewer drops)
-  bufSizePreset: 4
-
-  # -- Drop failed syscall exit events
-  dropFailedExit: false
-
-# =============================================================================
 # Analysis Service Configuration (AI-powered alert analysis)
 # =============================================================================
 analysis:
@@ -263,7 +247,7 @@ analysis:
 # Falco Configuration
 # =============================================================================
 falco:
-  # -- Enable Falco deployment
+  # -- Enable syscall monitoring (privileged Falco DaemonSet). Audit events don't need it.
   enabled: true
 
   # -- Controller type: daemonset for syscall, deployment for plugins only

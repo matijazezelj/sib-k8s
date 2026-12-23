@@ -27,13 +27,10 @@ auditPlugin:
     # SSL certificate path (optional, for HTTPS webhook)
     # sslCertificate: "/etc/falco/certs/server.pem"
 
-# Shown in the install notes only. For an audit-only deployment, set falco.enabled=false
-syscallMonitoring:
-  enabled: false
-
-# Falco configuration
+# Audit-only by default. Set to true to add syscall monitoring, which runs a
+# privileged Falco DaemonSet on every node.
 falco:
-  enabled: true
+  enabled: false
 
   falco:
     priority: warning

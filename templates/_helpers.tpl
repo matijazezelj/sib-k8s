@@ -75,19 +75,6 @@ app.kubernetes.io/component: analysis
 {{- end }}
 
 {{/*
-Determine Falco controller kind based on configuration
-*/}}
-{{- define "sib-k8s.falco.controllerKind" -}}
-{{- if .Values.falco.controller.kind }}
-{{- .Values.falco.controller.kind }}
-{{- else if .Values.syscallMonitoring.enabled }}
-{{- print "daemonset" }}
-{{- else }}
-{{- print "deployment" }}
-{{- end }}
-{{- end }}
-
-{{/*
 Generate Falcosidekick Loki URL
 */}}
 {{- define "sib-k8s.loki.url" -}}

@@ -40,10 +40,6 @@ auditPlugin:
     # Or use connection string (not recommended for production):
     # connectionString: "Endpoint=sb://..."
 
-# Shown in the install notes only. For an audit-only deployment, set falco.enabled=false
-syscallMonitoring:
-  enabled: false
-
 # Falco configuration
 falco:
   enabled: true
