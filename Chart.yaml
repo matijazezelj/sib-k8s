@@ -71,4 +71,4 @@ dependencies:
 annotations:
   artifacthub.io/changes: |
     - Initial release with multi-cloud K8s audit support
-  artifacthub.io/license: Apache-2.0
+  artifacthub.io/license: MIT
