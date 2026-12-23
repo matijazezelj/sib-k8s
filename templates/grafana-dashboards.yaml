@@ -73,7 +73,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "count_over_time({source=\"syscall\"} [1h])",
+              "expr": "count_over_time({source=~\"syscall|k8s_audit\"} [1h])",
               "refId": "A"
             }
           ],
@@ -130,7 +130,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "sum by (priority) (count_over_time({source=\"syscall\"} [1h]))",
+              "expr": "sum by (priority) (count_over_time({source=~\"syscall|k8s_audit\"} [1h]))",
               "refId": "A"
             }
           ],
@@ -166,7 +166,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "{source=\"syscall\"}",
+              "expr": "{source=~\"syscall|k8s_audit\"}",
               "refId": "A"
             }
           ],
@@ -225,7 +225,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "sum by (rule) (count_over_time({source=\"syscall\"} [24h]))",
+              "expr": "sum by (rule) (count_over_time({source=~\"syscall|k8s_audit\"} [24h]))",
               "refId": "A"
             }
           ],
@@ -284,7 +284,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "sum by (source) (count_over_time({source=\"syscall\"} [24h]))",
+              "expr": "sum by (source) (count_over_time({source=~\"syscall|k8s_audit\"} [24h]))",
               "refId": "A"
             }
           ],
@@ -467,7 +467,7 @@ data:
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "sum by (ka_user_name) (count_over_time({source=\"k8s_audit\"} [1h]))",
+              "expr": "sum by (ka_user_name) (count_over_time({source=\"k8s_audit\"} | regexp `user=(?P<ka_user_name>[^ )]+)` [1h]))",
               "refId": "A"
             }
           ],

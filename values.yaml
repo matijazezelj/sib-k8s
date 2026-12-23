@@ -394,6 +394,10 @@ loki:
   loki:
     auth_enabled: false
 
+    # -- A single Loki instance can't satisfy the default of 3 and would reject every write
+    commonConfig:
+      replication_factor: 1
+
     # -- Schema config
     schemaConfig:
       configs:
