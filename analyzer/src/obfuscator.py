@@ -96,6 +96,9 @@ class Obfuscator:
         ("password_field",     r'(password|passwd|pwd|secret_key|auth_key|private_key|encryption_key)[=:]\s*["\']?[^\s"\']{8,}["\']?', "PASSWORD"),
         # Telegram
         ("telegram_bot_token", r'\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b', "TELEGRAM-BOT"),
+        # Generic key/token fields. Bare "secret" is left out on purpose: Falco's audit
+        # rules print Kubernetes Secret names as secret=<name>, which analysis needs.
+        ("generic_token_field", r'(api[_-]?key|token|client[_-]?secret)["\']?\s*[=:]\s*["\']?[^\s"\'\[,;&)}]{8,}["\']?', "TOKEN"),
     ]
     
     # Fields that should always be preserved for analysis (structural metadata, not content)
