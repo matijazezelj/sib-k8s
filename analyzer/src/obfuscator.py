@@ -217,7 +217,9 @@ class Obfuscator:
         if isinstance(data, str) and names:
             # Longest first, so a name never matches inside a longer one.
             pattern = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-            return re.sub(rf"(?<![\w-])(?:{pattern})(?![\w-])", lambda m: names[m.group(0)], data)
+            # A name can also follow a URL-encoded character, as in "metadata.name%3Dweb-1".
+            start = r"(?:(?<![\w-])|(?<=%[0-9A-Fa-f]{2}))"
+            return re.sub(rf"{start}(?:{pattern})(?![\w-])", lambda m: names[m.group(0)], data)
         return data
 
     def _obfuscate_minimal(self, text: str) -> str:

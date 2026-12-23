@@ -317,6 +317,11 @@ class TestStructuredNames:
         assert "acme" not in fields["ka.uri"] and "web-1" not in fields["ka.uri"]
         assert fields["ka.uri"].endswith("?watch=1")
 
+    def test_name_after_url_encoded_character(self):
+        fields = self.obfuscate(**{"ka.target.name": "web-1", "ka.uri": "/api/v1/pods?fieldSelector=metadata.name%3Dweb-1&watch=1"})
+        assert "web-1" not in fields["ka.uri"]
+        assert fields["ka.uri"].endswith("&watch=1")
+
     def test_names_only_in_rbac_reason(self):
         reason = ('RBAC: allowed by ClusterRoleBinding "bot-admin" of ClusterRole "cluster-admin" '
                   'to ServiceAccount "deploy-bot/acme"')
