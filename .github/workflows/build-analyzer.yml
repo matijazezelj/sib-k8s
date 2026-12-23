@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - 'analyzer/**'
+      - '.github/workflows/build-analyzer.yml'
   workflow_dispatch:
     inputs:
       tag:
