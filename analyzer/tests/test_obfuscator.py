@@ -73,6 +73,29 @@ class TestSecretRedaction:
         result = o._obfuscate_secrets(f"npm_token={token}")
         assert token not in result
 
+    @pytest.mark.parametrize("text", [
+        "api_key=abcd1234efgh",
+        "apikey: abcd1234efgh",
+        "access_token=abcd1234efgh",
+        '{"token":"abcd1234efgh"}',
+        "client_secret=abcd1234efgh",
+    ])
+    def test_generic_token_field_redacted(self, text):
+        o = Obfuscator(ObfuscationLevel.MINIMAL)
+        result = o._obfuscate_secrets(text)
+        assert "abcd1234efgh" not in result
+        assert "[REDACTED-TOKEN]" in result
+
+    def test_specific_token_label_kept(self):
+        o = Obfuscator(ObfuscationLevel.MINIMAL)
+        result = o._obfuscate_secrets("token=ghp_" + "A" * 36)
+        assert result == "token=[REDACTED-GITHUB-TOKEN]"
+
+    def test_kubernetes_secret_name_preserved(self):
+        o = Obfuscator(ObfuscationLevel.MINIMAL)
+        text = "K8s Secret Created (user=admin secret=db-credentials ns=prod)"
+        assert o._obfuscate_secrets(text) == text
+
     def test_no_false_positive_on_plain_text(self):
         o = Obfuscator(ObfuscationLevel.MINIMAL)
         text = "Falco rule triggered: write below root dir"
