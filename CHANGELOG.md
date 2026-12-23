@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 - Simplified k8saudit deployment to webhook mode only (cloud plugins moved to dedicated values files)
+- Project license is now MIT; the Falco rules in `rules/` remain Apache-2.0
 
 ---
 

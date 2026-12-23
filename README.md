@@ -1,6 +1,6 @@
 # SIB-K8s
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Helm](https://img.shields.io/badge/Helm-3.x-blue.svg)](https://helm.sh)
 
 SIEM in a Box for Kubernetes — an umbrella Helm chart that combines [Falco](https://falco.org/) runtime detection with AI-powered alert analysis. Supports AWS EKS, Google GKE, Azure AKS, and generic Kubernetes clusters.
@@ -175,7 +175,7 @@ trivy fs --scanners vuln,secret,misconfig .
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The Falco rules in `rules/` remain Apache 2.0 — see [LICENSING.md](LICENSING.md).
 
 ## Acknowledgments
 
