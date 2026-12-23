@@ -36,7 +36,7 @@ helm dependency update
 helm install sib-k8s . -f values-k8saudit.yaml -n sib-k8s --create-namespace
 ```
 
-This also deploys the privileged Falco DaemonSet for syscall monitoring. For audit events only, add `--set falco.enabled=false`.
+This collects audit events only. To add syscall monitoring, which runs a privileged Falco DaemonSet on every node, add `--set falco.enabled=true`.
 
 ## 2. Create an audit policy
 

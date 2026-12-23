@@ -70,7 +70,8 @@ helm dependency update
 ```
 
 ```bash
-# Generic Kubernetes (webhook)
+# Generic Kubernetes (webhook), audit events only.
+# Add --set falco.enabled=true for syscall monitoring too.
 helm install sib-k8s . -f values-k8saudit.yaml -n sib-k8s --create-namespace
 ```
 
@@ -94,7 +95,7 @@ Audit events arrive through the `k8saudit` webhook: the API server posts them to
 
 ### Syscall Monitoring
 
-The Falco DaemonSet is controlled by `falco.enabled`. For an audit-only install, set `falco.enabled=false`; setting `syscallMonitoring.enabled=false` does not remove it.
+`falco.enabled` controls the Falco DaemonSet, which watches syscalls and runs privileged on every node. It is on in `values.yaml` and off in `values-k8saudit.yaml`; add `--set falco.enabled=true` to use both.
 
 ### Analysis Service
 
@@ -132,15 +133,16 @@ analysis:
 |-------|-----------------|
 | `minimal` | Redacts secrets: cloud, Git hosting and SaaS keys, JWTs, bearer and basic auth, private keys, database URIs with credentials, `password=`, `token=` and `api_key=` style fields |
 | `standard` | + hashes IPv4 and full-length IPv6 addresses, email addresses and AWS ARNs |
-| `paranoid` | + hashes URLs, and names written as `namespace=`, `pod=`, `container=` or `user=` in text |
+| `paranoid` | + hashes URLs, and the names of users, service accounts, namespaces, pods, containers, nodes and other Kubernetes objects, wherever they appear in the alert. Built-in names such as `kube-system`, `system:anonymous` and `root` are kept |
 
 Not covered at any level:
 
-- Hostnames, container IDs, file paths and other high-entropy strings
-- Names in structured alert fields, such as `ka.user.name` or `k8s.pod.name`: `paranoid` only matches names labelled inside a text value
-- Kubernetes Secret names, which are kept for analysis
+- File paths, command lines, image names and high-entropy strings
+- Names that appear only in free text, such as a role binding quoted in an authorization reason
 
-If those are sensitive in your environment, use a self-hosted LLM.
+Below `paranoid`, all names are sent as they are, including Kubernetes Secret names. Hashes use a random salt that changes when the analyzer restarts, so the same value hashes differently afterwards.
+
+If any of that is sensitive in your environment, use a self-hosted LLM.
 
 ### Accessing Services
 
@@ -186,8 +188,8 @@ trivy fs --scanners vuln,secret,misconfig .
 
 - [Audit Setup](docs/cloud-agnostic-scenarios.md) — API server webhook setup, and the status of EKS, GKE and AKS
 - [Talos Audit Setup](docs/talos-audit-setup.md) — configuring audit webhooks on Talos Linux
-- [Upgrade Guide](docs/upgrade.md) — version-specific upgrade instructions
-- [Changelog](CHANGELOG.md) — full version history
+- [Upgrade Guide](docs/upgrade.md) — upgrading and rolling back
+- [Changelog](CHANGELOG.md) — what's in each version
 
 ## License
 
