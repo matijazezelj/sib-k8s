@@ -7,7 +7,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy source code
+# Copy source code, including full Gitleaks/OSV-SCALIBR LICENSE and NOTICE
+# copies under src/third_party (verified by test_distribution_notices).
 COPY src/ ./src/
 
 # Create non-root user
