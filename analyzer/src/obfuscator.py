@@ -28,6 +28,21 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+OSV-SCALIBR-derived google_oauth_id, google_oauth_secret, discord_bot_token:
+Copyright 2026 Google LLC
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this material except in compliance with the License.
+You may obtain a copy of the License at
+    http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing, software
+is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied. See the License for the specific language
+governing permissions and limitations under the License.
+Source: google/osv-scalibr commit 49ec7913b240c7073c2eda87acf298d6050991bb.
+Modified for SIB-K8s: Python token cores, no pairing/context requirements,
+legacy prefix/length/boundary policy and IGNORECASE; Discord MFA branch omitted.
+Complete license: third_party/osv-scalibr/LICENSE (also bundled next to this
+module under src/third_party/osv-scalibr/LICENSE for analyzer container copies).
 """
 
 import hashlib
@@ -67,64 +82,73 @@ class Obfuscator:
     }
 
     # Secret patterns ordered from most to least specific (avoids false-positive overlap).
-    # Gitleaks MIT-derived rules and retained UNRESOLVED legacy expressions.
-    # Per-rule sources/adaptations: docs/SECRET-PATTERNS.md; full upstream notice:
+    # Gitleaks MIT / OSV-SCALIBR Apache-2.0 rules, cited formats, and UNRESOLVED
+    # legacy coverage. Status and source evidence for all 41 entries are in
+    # docs/SECRET-PATTERNS.md; full upstream notice:
     # third_party/gitleaks/LICENSE. Historical TruffleHog attribution is recorded
     # in that document, not asserted as the source of the replacements.
     SECRET_PATTERNS = [
         # AWS — specific prefixes first
         ("aws_access_key",       r'\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|APKA|AROA|ASCA)[A-Z0-9]{16}\b', "AWS-KEY"),
-        ("aws_session_token",  r'\b(FwoGZXIvYXdzE|IQoJb3JpZ2lu)[A-Za-z0-9/+=]+\b', "AWS-SESSION"),
+        ("aws_session_token",  r'\b(?:FwoGZXIvYXdzE|IQoJb3JpZ2lu)[A-Za-z0-9/+=]+', "AWS-SESSION"),
         ("aws_mws_key",        r'\bamzn\.mws\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', "AWS-MWS"),
         # GCP
-        ("gcp_service_account", r'\b[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com\b', "GCP-SERVICE-ACCOUNT"),
-        ("google_api_key",     r'\bAIza[0-9A-Za-z\-_]{35}\b', "GOOGLE-API"),
-        ("google_oauth_id",    r'\b[0-9]+-[A-Za-z0-9_]{32}\.apps\.googleusercontent\.com\b', "GOOGLE-OAUTH"),
-        ("google_oauth_secret", r'\bGOCspx-[A-Za-z0-9\-_]{28}\b', "GOOGLE-SECRET"),
+        # Written from IAM identity format; API key core derives from Gitleaks.
+        ("gcp_service_account", r'\b[a-z0-9-]+@(?:[a-z0-9-]+\.iam\.gserviceaccount\.com)\b', "GCP-SERVICE-ACCOUNT"),
+        ("google_api_key",     r'\bAIza[A-Za-z0-9_-]{35}\b', "GOOGLE-API"),
+        # OSV-SCALIBR Apache-2.0 token cores, adapted for legacy lengths/boundaries.
+        ("google_oauth_id",    r'\b[0-9]+-[a-zA-Z0-9_]{32}\.apps\.googleusercontent\.com\b', "GOOGLE-OAUTH"),
+        ("google_oauth_secret", r'\bGOCSPX-[a-zA-Z0-9_-]{28}\b', "GOOGLE-SECRET"),
         # Azure
-        ("azure_storage_key",  r'\b[A-Za-z0-9+/]{86}==\b', "AZURE-STORAGE"),
-        ("azure_sas_token",    r'\bsig=[A-Za-z0-9%]+&se=[0-9]+&[A-Za-z0-9&=%]+\b', "AZURE-SAS"),
+        ("azure_storage_key",  r'\b[A-Za-z0-9+/]{86}==', "AZURE-STORAGE"),
+        ("azure_sas_token",    r'\b(?:sig=[A-Za-z0-9%]+&se=[0-9]+&[A-Za-z0-9&=%]+\b|sv=[0-9]{4}-[0-9]{2}-[0-9]{2}&(?:[A-Za-z][A-Za-z0-9]*=[A-Za-z0-9%:.+_~-]*&)*sig=[A-Za-z0-9%+/=]+)', "AZURE-SAS"),
         # GitHub
         ("github_fine_grained",  r'\bgithub_pat_[0-9a-zA-Z]{22}_[0-9a-zA-Z]{59}\b', "GITHUB-TOKEN"),
         ("github_pat",           r'\b(?:ghp_|gho_|ghu_|ghs_|ghr_)[0-9a-zA-Z]{36,}\b', "GITHUB-TOKEN"),
         # GitLab
         ("gitlab_pat",           r'\bglpat-[0-9a-zA-Z_-]{20,}\b', "GITLAB-TOKEN"),
         ("gitlab_pipeline",      r'\bglptt-[0-9a-zA-Z]{40}\b', "GITLAB-PIPELINE"),
-        ("gitlab_runner",      r'\bGR1348941[A-Za-z0-9\-_]{20,}\b', "GITLAB-RUNNER"),
+        # Legacy registration-prefix provenance remains UNRESOLVED. The added
+        # modern-prefix branch derives from Gitleaks gitlab-runner-authentication-token.
+        ("gitlab_runner",      r'\b(?:GR1348941[A-Za-z0-9_-]{20,}|glrt-[0-9A-Za-z_-]{20,})\b', "GITLAB-RUNNER"),
         # Slack
         ("slack_webhook",        r'https://hooks\.slack\.com/services/T[0-9A-Z]{8,}/B[0-9A-Z]{8,}/[0-9a-zA-Z]{24}', "SLACK-WEBHOOK"),
         ("slack_bot_token",      r'\bxoxb-[0-9]{10,13}-[0-9]{10,13}-[0-9a-zA-Z]{24}\b', "SLACK-BOT"),
         ("slack_user_token",     r'\bxoxp-(?:[0-9]{10,13}-){3}[0-9a-f]{32}\b', "SLACK-USER"),
         ("slack_app_token",      r'\bxapp-[0-9]-[0-9A-Z]{10,}-[0-9]{10,}-[0-9a-zA-Z]{64}\b', "SLACK-APP"),
         # Discord
-        ("discord_webhook",    r'https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+', "DISCORD-WEBHOOK"),
-        ("discord_bot_token",  r'\b(MTA|MTE|MTI|OT|Nj|Nz|OD)[A-Za-z0-9]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}\b', "DISCORD-BOT"),
+        ("discord_webhook",    r'https://discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+', "DISCORD-WEBHOOK"),
+        ("discord_bot_token",  r'\b(?:MTA|MTE|MTI|OT|Nj|Nz|OD)[0-9A-Za-z]{23,}\.[0-9A-Za-z_-]{6}\.[0-9A-Za-z_-]{27}\b', "DISCORD-BOT"),
         # Stripe
         ("stripe_secret_key",    r'\b(?:sk|rk)_(?:test|live)_[0-9a-zA-Z]{24,}\b', "STRIPE-SECRET"),
-        ("stripe_pub_key",     r'\bpk_(test|live)_[A-Za-z0-9]{24,}\b', "STRIPE-KEY"),
+        ("stripe_pub_key",     r'\bpk_(?:test|live)_[A-Za-z0-9]{24,}\b', "STRIPE-KEY"),
         # Twilio
         ("twilio_api_key",       r'\bSK[0-9a-fA-F]{32}\b', "TWILIO-KEY"),
-        ("twilio_account_sid", r'\bAC[a-f0-9]{32}\b', "TWILIO-SID"),
+        ("twilio_account_sid", r'\bAC[0-9a-fA-F]{32}\b', "TWILIO-SID"),
         # Package managers
         ("npm_token",            r'\bnpm_[a-z0-9]{36}\b', "NPM-TOKEN"),
-        ("pypi_token",         r'\bpypi-[A-Za-z0-9\-_]{50,}\b', "PYPI-TOKEN"),
+        # Gitleaks PyPI core generalized using PyPI's documented pypi- prefix;
+        # preserve the legacy unbounded 50+ body rather than require a macaroon prefix.
+        ("pypi_token",         r'\bpypi-[A-Za-z0-9_-]{50,}\b', "PYPI-TOKEN"),
         # DigitalOcean
         ("digitalocean_pat",     r'\bdop_v1_[0-9a-f]{64}\b', "DO-TOKEN"),
         # Sendgrid
         ("sendgrid_api_key",     r'\bSG\.[a-z0-9_-]{22}\.[a-z0-9_-]{43}\b', "SENDGRID-KEY"),
         # Sentry
-        ("sentry_dsn",         r'https://[a-f0-9]{32}@[a-z0-9]+\.ingest\.sentry\.io/[0-9]+', "SENTRY-DSN"),
-        # Database URIs (contain embedded credentials)
-        ("postgres_uri",       r'postgres(ql)?://[^:]+:[^@]+@[^/]+/\w+', "DB-POSTGRES"),
-        ("mysql_uri",          r'mysql://[^:]+:[^@]+@[^/]+/\w+', "DB-MYSQL"),
-        ("mongodb_uri",        r'mongodb(\+srv)?://[^:]+:[^@]+@[^/]+', "DB-MONGODB"),
-        ("redis_uri",          r'redis://[^:]+:[^@]+@[^/]+', "DB-REDIS"),
-        # Auth tokens
-        ("jwt",                r'\beyJ[A-Za-z0-9-_]*\.eyJ[A-Za-z0-9-_]*\.[A-Za-z0-9-_.+/]*\b', "JWT"),
-        ("bearer_token",       r'\bBearer\s+[A-Za-z0-9\-_\.]+\b', "BEARER-TOKEN"),
-        ("basic_auth",         r'\bBasic\s+[A-Za-z0-9+/]+=*\b', "BASIC-AUTH"),
-        # Private keys
-        ("private_key_content", r'-----BEGIN[^-]+-----[A-Za-z0-9+/=\s]+-----END[^-]+-----', "PRIVATE-KEY"),
+        ("sentry_dsn",         r'https?://[0-9a-f]{32}@[a-z0-9]+\.ingest\.sentry\.io/[0-9]+', "SENTRY-DSN"),
+        # Written from RFC 3986 userinfo + vendor schemes. Deliberately retain
+        # legacy permissive component alphabets (these are redactors, not parsers).
+        ("postgres_uri",       r'postgres(?:ql)?://(?:[^:]+:[^@]+)@[^/]+/\w+', "DB-POSTGRES"),
+        ("mysql_uri",          r'mysql://(?:[^:]+:[^@]+)@[^/]+/\w+', "DB-MYSQL"),
+        ("mongodb_uri",        r'mongodb(?:\+srv)?://(?:[^:]+:[^@]+)@[^/]+(?:/+[^:]+:[^@]+@[^/]+)*', "DB-MONGODB"),
+        ("redis_uri",          r'redis://(?:[^:]+:[^@]+)@[^/]+(?:/+[^:]+:[^@]+@[^/]+)*', "DB-REDIS"),
+        # RFC 7519 compact-JWS shape; permissive legacy alphabet retained.
+        ("jwt",                r'\beyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_./+-]*\b', "JWT"),
+        # RFC 6750 b64token and RFC 7617 Base64, including terminal padding.
+        ("bearer_token",       r'\bBearer\s+[A-Za-z0-9._~+/-]+=*', "BEARER-TOKEN"),
+        ("basic_auth",         r'\bBasic\s+[A-Za-z0-9+/]+=*', "BASIC-AUTH"),
+        # RFC 7468 envelopes; keep non-key blocks and lax labels for compatibility.
+        ("private_key_content", r'-----BEGIN(?:[^-]+)-----[A-Za-z0-9\s+/=]+-----END(?:[^-]+)-----', "PRIVATE-KEY"),
         ("private_key",          r'-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----', "PRIVATE-KEY"),
         # Password fields
         ("password_field",     r'(password|passwd|pwd|secret_key|auth_key|private_key|encryption_key)[=:]\s*["\']?[^\s"\']{8,}["\']?', "PASSWORD"),

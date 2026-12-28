@@ -6,6 +6,12 @@ Expected describes intended whole-value redaction, not observed baseline behavio
 
 
 def cases():
+    import base64
+    import json
+
+    def b64url(value):
+        return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
     a = "A"
     z = "0"
     # Each row has a positive and a format-specific near-miss negative.
@@ -110,4 +116,46 @@ def cases():
     for name, entries in extras.items():
         for case, text, expected in entries:
             add(name, case, text, expected)
+    additional = {
+        "aws_session_token": [("session-symbol-tail", "IQoJb3JpZ2lu" + a * 16 + "/" * 10 + "==", True)],
+        "azure_sas_token": [("version-first", "sv=2023-11-03&se=2030-01-01T00%3A00%3A00Z&sp=r&sig=" + a * 20 + "%3D", True), ("missing-signature", "sv=2023-11-03&sp=r", False)],
+        "sentry_dsn": [("http-protocol", "http://" + z * 32 + "@fake.ingest.sentry.io/0", True)],
+        "basic_auth": [("basic-symbol-tail", "Basic " + a * 8 + "/" * 8 + "==", True)],
+        "bearer_token": [("b64token-alphabet", "Bearer " + a * 8 + "~+/" + a * 12 + "==", True), ("invalid-first-symbol", "Bearer !" + a * 20, False)],
+        "pypi_token": [("long-body", "pypi-" + a * 1100, True)],
+        "jwt": [("url-safe", "eyJ" + a * 8 + "_-.eyJ" + a * 8 + "_-." + a * 8 + "_-" + a, True)],
+    }
+    for name, entries in additional.items():
+        for case, text, expected in entries:
+            add(name, case, text, expected)
+
+    add("basic_auth", "rfc-user-pass", "Basic " + base64.b64encode(b"synthetic:fake-pass").decode(), True)
+    add("jwt", "json-compact-jws", ".".join([
+        b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()),
+        b64url(json.dumps({"sub": "synthetic", "example": True}).encode()),
+        b64url(b"NOT_A_SIGNATURE"),
+    ]), True)
+
+    # Identify original secret material independently of the regex under test.
+    # Quotes, the token= wrapper, repeat separators and one boundary sentinel are
+    # context, not secret material. No credential prefix is intentionally kept.
+    for fixture in result:
+        text, case = fixture["text"], fixture["case"]
+        ranges = []
+        if fixture["expected"]:
+            ranges = [[0, len(text)]]
+            if case == "quoted-boundary":
+                ranges = [[1, len(text) - 1]]
+            elif case == "generic-overlap":
+                ranges = [[len("token="), len(text)]]
+            elif case == "repeated":
+                size = (len(text) - len(" ; ")) // 2
+                ranges = [[0, size], [size + len(" ; "), len(text)]]
+            elif case == "legacy-following-word":
+                ranges = [[0, len(text) - 1]]
+            elif case == "json":
+                value = "FAKE_NOT_A_TOKEN"
+                start = text.index(value)
+                ranges = [[start, start + len(value)]]
+        fixture["secret_ranges"] = ranges
     return result

@@ -28,6 +28,17 @@ def test_inventory_and_order():
     assert len([n for n, _ in actual if n != "generic_token_field"]) == 40
     assert {f["pattern"] for f in FIXTURES} == {n for n, _ in actual}
     assert len(RECORDS) == len(FIXTURES)
+    provenance = json.loads((ROOT / "docs/secret-patterns-provenance.json").read_text())
+    assert [(r["pattern"], r["label"]) for r in provenance["patterns"]] == actual
+    assert provenance["scope_count"] == sum(provenance["status_counts"].values()) == 41
+    for record in provenance["patterns"]:
+        relevant = [f for f in FIXTURES if f["pattern"] == record["pattern"]]
+        assert record["positive_case_count"] == sum(f["expected"] for f in relevant)
+        assert record["negative_case_count"] == sum(not f["expected"] for f in relevant)
+        assert record["status"] and record["sources"] and record["implementation_process"]
+    for fixture in FIXTURES:
+        assert bool(fixture["secret_ranges"]) == fixture["expected"]
+        assert "[REDACTED-" not in fixture["text"]
     for name, _ in actual:
         assert any(f["expected"] for f in FIXTURES if f["pattern"] == name)
         assert any(not f["expected"] for f in FIXTURES if f["pattern"] == name)
@@ -52,22 +63,62 @@ def test_recorded_before_after(fixture):
 def test_intended_detection(fixture, request):
     key = fixture["pattern"], fixture["case"]
     azure_failures = {"positive", "lower-case", "upper-case", "quoted-boundary", "repeated", "generic-overlap"}
-    if key[0] == "azure_storage_key" and key[1] in azure_failures:
+    if PHASE == "before" and key[0] == "azure_storage_key" and key[1] in azure_failures:
         request.node.add_marker(pytest.mark.xfail(reason="UNRESOLVED baseline defect: word boundary after == misses normal termination", strict=True))
-    if key == ("gitlab_runner", "modern-prefix"):
-        request.node.add_marker(pytest.mark.xfail(reason="UNRESOLVED baseline defect: legacy GR prefix excludes modern glrt tokens", strict=True))
+    if PHASE == "before" and key in {("gitlab_runner", "modern-prefix"), ("azure_sas_token", "version-first"), ("sentry_dsn", "http-protocol")}:
+        request.node.add_marker(pytest.mark.xfail(reason="Baseline excludes the documented variant", strict=True))
     if PHASE == "before" and key == ("private_key", "new-algorithm"):
         request.node.add_marker(pytest.mark.xfail(reason="Baseline header allowlist excludes additional private-key algorithm names", strict=True))
     assert observe(Obfuscator, fixture)["detected"] == fixture["expected"]
 
 
-@pytest.mark.xfail(reason="UNRESOLVED baseline defect: final word boundary leaves base64 padding", strict=True)
+@pytest.mark.xfail(PHASE == "before", reason="Baseline defect: final word boundary leaves base64 padding", strict=True)
 @pytest.mark.parametrize("name", ["aws_session_token", "basic_auth"])
 def test_complete_padding_redaction(name):
     fixture = next(f for f in FIXTURES if f["pattern"] == name and f["case"] == "padding")
     # Keep intended full-redaction coverage visible instead of redefining a
     # padded credential as a positive partial match.
     assert observe(Obfuscator, fixture)["full_match"]
+
+
+# These explicit baseline failures are not learned from the matrix: a newly
+# introduced leak must fail, not silently acquire an expected-failure marker.
+BASELINE_LEAKS = {
+    ("azure_storage_key", case) for case in
+    ("positive", "lower-case", "upper-case", "quoted-boundary", "repeated")
+} | {
+    ("mongodb_uri", "repeated"), ("redis_uri", "repeated"),
+    ("aws_session_token", "padding"), ("aws_session_token", "session-symbol-tail"),
+    ("basic_auth", "padding"), ("basic_auth", "basic-symbol-tail"), ("basic_auth", "rfc-user-pass"),
+    ("gitlab_runner", "modern-prefix"), ("private_key", "new-algorithm"),
+    ("azure_sas_token", "version-first"), ("sentry_dsn", "http-protocol"),
+    ("bearer_token", "b64token-alphabet"),
+}
+POSITIVE_FIXTURES = [f for f in FIXTURES if f["expected"]]
+
+
+@pytest.mark.parametrize("fixture", POSITIVE_FIXTURES,
+                         ids=[f"{f['pattern']}/{f['case']}" for f in POSITIVE_FIXTURES])
+def test_complete_secret_redaction(fixture, request):
+    if PHASE == "before" and (fixture["pattern"], fixture["case"]) in BASELINE_LEAKS:
+        request.node.add_marker(pytest.mark.xfail(reason="Baseline leaves original secret material", strict=True))
+    result = observe(Obfuscator, fixture)
+    # All secret-origin characters must disappear, including tails shorter than
+    # eight characters. Marker-origin letters are not leaked input: e.g. the
+    # fixed PASSWORD label can coincide with a word in a synthetic value.
+    assert result["remaining_secret_indices"] == []
+    assert not result["secret_value_retained"]
+    assert result["leaked_8gram_count"] == 0
+    values = [fixture["text"][start:end] for start, end in fixture["secret_ranges"]]
+    for level in ObfuscationLevel:
+        output = Obfuscator(level).obfuscate_text(fixture["text"])
+        # Only known generated marker strings are exempt from the substring
+        # check; original text fixtures never contain any such marker.
+        for _, _, label in Obfuscator.SECRET_PATTERNS:
+            output = output.replace(f"[REDACTED-{label}]", "\x00")
+        for value in values:
+            assert value not in output
+            assert all(value[i:i + 8] not in output for i in range(len(value) - 7))
 
 
 @pytest.mark.parametrize("level", list(ObfuscationLevel))
