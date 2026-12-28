@@ -1,4 +1,34 @@
-"""Data obfuscation module for privacy-preserving analysis."""
+"""Data obfuscation module for privacy-preserving analysis.
+
+Selected SECRET_PATTERNS expressions derive from Gitleaks (MIT).
+Per-pattern scope and adaptations: docs/SECRET-PATTERNS.md.
+The following upstream notice applies to those derived expressions;
+retained UNRESOLVED legacy expressions are not cleared by this notice.
+It is embedded here so source-only/container copies retain attribution.
+
+MIT License
+
+Copyright (c) 2019 Zachary Rice
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+"""
 
 import hashlib
 import re
@@ -37,10 +67,13 @@ class Obfuscator:
     }
 
     # Secret patterns ordered from most to least specific (avoids false-positive overlap).
-    # Based on TruffleHog detectors: https://github.com/trufflesecurity/trufflehog/tree/main/pkg/detectors
+    # Gitleaks MIT-derived rules and retained UNRESOLVED legacy expressions.
+    # Per-rule sources/adaptations: docs/SECRET-PATTERNS.md; full upstream notice:
+    # third_party/gitleaks/LICENSE. Historical TruffleHog attribution is recorded
+    # in that document, not asserted as the source of the replacements.
     SECRET_PATTERNS = [
         # AWS — specific prefixes first
-        ("aws_access_key",     r'\b(A3T[A-Z0-9]|AKIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|APKA|AROA|ASCA|ASIA)[A-Z0-9]{16}\b', "AWS-KEY"),
+        ("aws_access_key",       r'\b(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|APKA|AROA|ASCA)[A-Z0-9]{16}\b', "AWS-KEY"),
         ("aws_session_token",  r'\b(FwoGZXIvYXdzE|IQoJb3JpZ2lu)[A-Za-z0-9/+=]+\b', "AWS-SESSION"),
         ("aws_mws_key",        r'\bamzn\.mws\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', "AWS-MWS"),
         # GCP
@@ -52,33 +85,33 @@ class Obfuscator:
         ("azure_storage_key",  r'\b[A-Za-z0-9+/]{86}==\b', "AZURE-STORAGE"),
         ("azure_sas_token",    r'\bsig=[A-Za-z0-9%]+&se=[0-9]+&[A-Za-z0-9&=%]+\b', "AZURE-SAS"),
         # GitHub
-        ("github_fine_grained", r'\bgithub_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}\b', "GITHUB-TOKEN"),
-        ("github_pat",         r'\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b', "GITHUB-TOKEN"),
+        ("github_fine_grained",  r'\bgithub_pat_[0-9a-zA-Z]{22}_[0-9a-zA-Z]{59}\b', "GITHUB-TOKEN"),
+        ("github_pat",           r'\b(?:ghp_|gho_|ghu_|ghs_|ghr_)[0-9a-zA-Z]{36,}\b', "GITHUB-TOKEN"),
         # GitLab
-        ("gitlab_pat",         r'\bglpat-[A-Za-z0-9\-_]{20,}\b', "GITLAB-TOKEN"),
-        ("gitlab_pipeline",    r'\bglptt-[A-Za-z0-9]{40}\b', "GITLAB-PIPELINE"),
+        ("gitlab_pat",           r'\bglpat-[0-9a-zA-Z_-]{20,}\b', "GITLAB-TOKEN"),
+        ("gitlab_pipeline",      r'\bglptt-[0-9a-zA-Z]{40}\b', "GITLAB-PIPELINE"),
         ("gitlab_runner",      r'\bGR1348941[A-Za-z0-9\-_]{20,}\b', "GITLAB-RUNNER"),
         # Slack
-        ("slack_webhook",      r'https://hooks\.slack\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{24}', "SLACK-WEBHOOK"),
-        ("slack_bot_token",    r'\bxoxb-[0-9]{10,13}-[0-9]{10,13}-[A-Za-z0-9]{24}\b', "SLACK-BOT"),
-        ("slack_user_token",   r'\bxoxp-[0-9]{10,13}-[0-9]{10,13}-[0-9]{10,13}-[a-f0-9]{32}\b', "SLACK-USER"),
-        ("slack_app_token",    r'\bxapp-[0-9]-[A-Z0-9]{10,}-[0-9]{10,}-[A-Za-z0-9]{64}\b', "SLACK-APP"),
+        ("slack_webhook",        r'https://hooks\.slack\.com/services/T[0-9A-Z]{8,}/B[0-9A-Z]{8,}/[0-9a-zA-Z]{24}', "SLACK-WEBHOOK"),
+        ("slack_bot_token",      r'\bxoxb-[0-9]{10,13}-[0-9]{10,13}-[0-9a-zA-Z]{24}\b', "SLACK-BOT"),
+        ("slack_user_token",     r'\bxoxp-(?:[0-9]{10,13}-){3}[0-9a-f]{32}\b', "SLACK-USER"),
+        ("slack_app_token",      r'\bxapp-[0-9]-[0-9A-Z]{10,}-[0-9]{10,}-[0-9a-zA-Z]{64}\b', "SLACK-APP"),
         # Discord
         ("discord_webhook",    r'https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+', "DISCORD-WEBHOOK"),
         ("discord_bot_token",  r'\b(MTA|MTE|MTI|OT|Nj|Nz|OD)[A-Za-z0-9]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}\b', "DISCORD-BOT"),
         # Stripe
-        ("stripe_secret_key",  r'\b(sk|rk)_(test|live)_[A-Za-z0-9]{24,}\b', "STRIPE-SECRET"),
+        ("stripe_secret_key",    r'\b(?:sk|rk)_(?:test|live)_[0-9a-zA-Z]{24,}\b', "STRIPE-SECRET"),
         ("stripe_pub_key",     r'\bpk_(test|live)_[A-Za-z0-9]{24,}\b', "STRIPE-KEY"),
         # Twilio
-        ("twilio_api_key",     r'\bSK[a-f0-9]{32}\b', "TWILIO-KEY"),
+        ("twilio_api_key",       r'\bSK[0-9a-fA-F]{32}\b', "TWILIO-KEY"),
         ("twilio_account_sid", r'\bAC[a-f0-9]{32}\b', "TWILIO-SID"),
         # Package managers
-        ("npm_token",          r'\bnpm_[A-Za-z0-9]{36}\b', "NPM-TOKEN"),
+        ("npm_token",            r'\bnpm_[a-z0-9]{36}\b', "NPM-TOKEN"),
         ("pypi_token",         r'\bpypi-[A-Za-z0-9\-_]{50,}\b', "PYPI-TOKEN"),
         # DigitalOcean
-        ("digitalocean_pat",   r'\bdop_v1_[a-f0-9]{64}\b', "DO-TOKEN"),
+        ("digitalocean_pat",     r'\bdop_v1_[0-9a-f]{64}\b', "DO-TOKEN"),
         # Sendgrid
-        ("sendgrid_api_key",   r'\bSG\.[A-Za-z0-9\-_]{22}\.[A-Za-z0-9\-_]{43}\b', "SENDGRID-KEY"),
+        ("sendgrid_api_key",     r'\bSG\.[a-z0-9_-]{22}\.[a-z0-9_-]{43}\b', "SENDGRID-KEY"),
         # Sentry
         ("sentry_dsn",         r'https://[a-f0-9]{32}@[a-z0-9]+\.ingest\.sentry\.io/[0-9]+', "SENTRY-DSN"),
         # Database URIs (contain embedded credentials)
@@ -92,11 +125,11 @@ class Obfuscator:
         ("basic_auth",         r'\bBasic\s+[A-Za-z0-9+/]+=*\b', "BASIC-AUTH"),
         # Private keys
         ("private_key_content", r'-----BEGIN[^-]+-----[A-Za-z0-9+/=\s]+-----END[^-]+-----', "PRIVATE-KEY"),
-        ("private_key",        r'-----BEGIN (RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY( BLOCK)?-----', "PRIVATE-KEY"),
+        ("private_key",          r'-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----', "PRIVATE-KEY"),
         # Password fields
         ("password_field",     r'(password|passwd|pwd|secret_key|auth_key|private_key|encryption_key)[=:]\s*["\']?[^\s"\']{8,}["\']?', "PASSWORD"),
         # Telegram
-        ("telegram_bot_token", r'\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b', "TELEGRAM-BOT"),
+        ("telegram_bot_token",   r'\b[0-9]{8,10}:[a-z0-9_-]{35}\b', "TELEGRAM-BOT"),
         # Generic key/token fields. Bare "secret" is left out on purpose: Falco's audit
         # rules print Kubernetes Secret names as secret=<name>, which analysis needs.
         ("generic_token_field", r'(api[_-]?key|token|client[_-]?secret)["\']?\s*[=:]\s*["\']?[^\s"\'\[,;&)}]{8,}["\']?', "TOKEN"),
