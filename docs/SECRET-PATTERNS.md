@@ -159,6 +159,79 @@ All rows require owner review. Full source expressions and process records are i
 - **password_field**: Custom alias list, assignment delimiters, quoting and 8-character threshold have no verified licensed implementation or public format specification. Existing expression retained, not relabeled as spec-derived.
 
 
+## Accepted false-positive trade-offs
+
+These are engineering recommendations, **not owner approval**. Each of the 18 changed
+matrix observations is reviewed individually below. “Accept” means proposed acceptance
+for the security-maintenance release; the two URI rows remain **OWNER DECISION REQUIRED**.
+Examples are benign descriptions/runtime constructions, not issued credentials.
+
+| Observation | Old → new behaviour | Concrete benign/false-positive example | Assessment and proposed decision |
+|---|---|---|---|
+| azure_storage_key / positive | Standalone padded key missed → complete redaction | Base64 encoding of 64 zero bytes | Indistinguishable from account-key shape; accept conservative redaction. |
+| azure_storage_key / lower-case | Lowercase padded key missed → complete redaction | 86 lowercase letters followed by `==` in a codec test | Same fixed-size shape; accept. |
+| azure_storage_key / upper-case | Uppercase padded key missed → complete redaction | 86 uppercase letters followed by `==` in a codec test | Same fixed-size shape; accept. |
+| azure_storage_key / quoted-boundary | Quoted padded key missed → value redacted, quotes retained | Quoted Base64 fixture in a log | Narrow value-shaped over-redaction; accept. |
+| azure_storage_key / repeated | Both padded keys missed → both redacted | Two Base64 sample blobs | Two bounded values, not surrounding prose; accept. |
+| azure_storage_key / generic-overlap | Generic TOKEN label → specific AZURE-STORAGE label | `token=` plus Base64 test blob | Value was already hidden; accept label specificity, no rule reclassification. |
+| mongodb_uri / repeated | First greedy match stopped inside next URI → consumes next credential authority | Runtime join of a sample MongoDB URI and `/reference:chapter@example/path` | Can consume benign path/log text because legacy component classes permit whitespace. **Do not accept automatically: owner decision required.** Retain fix pending review rather than silently restore leakage. |
+| redis_uri / repeated | First greedy match stopped inside next URI → consumes next credential authority | Runtime join of a sample Redis URI and `/reference:chapter@example/path` | Same broad path/log over-redaction concern. **Owner decision required.** |
+| aws_session_token / padding | Terminal `=` retained → padding consumed | Synthetic encoded-prefix sample ending in `=` | Extra consumed material limited to token alphabet; accept, provenance remains unresolved. |
+| gitlab_runner / modern-prefix | Modern token missed → glrt- value redacted | Documentation sample built from `glrt-` plus 20 letters | Modern authentication-token-shaped text; accept. Old branch retained. |
+| basic_auth / padding | Base64 padding retained → complete value consumed | Documentation `Basic` plus Base64 test user/password | Authentication syntax, including fake examples, should be hidden; accept. |
+| private_key / new-algorithm | Unknown algorithm header missed → header redacted | Tutorial header for an invented algorithm, constructed at runtime | Header-only match is bounded, no arbitrary body consumption; accept. Full PEM bodies handled separately. |
+| aws_session_token / session-symbol-tail | Trailing `/+=` left behind → consumed | Encoded-prefix test sample with punctuation tail | Token-alphabet continuation; accept. |
+| azure_sas_token / version-first | Version-first SAS missed → query through signature redacted | `sv=2026-01-01&sp=r&sig=EXAMPLE` | Requires SAS version and signature names, but can match public examples; accept. Query parameters after signature may remain and are not claimed secret-free. |
+| sentry_dsn / http-protocol | HTTP DSN missed → redacted | HTTP DSN in public SDK documentation | Same credential-shaped DSN as HTTPS; accept. |
+| basic_auth / basic-symbol-tail | Terminal `/+` retained → consumed | Fake Basic sample ending in `/+` | Both are Base64 characters; accept. |
+| bearer_token / b64token-alphabet | Stopped at RFC alphabet characters → complete value consumed | `Bearer example~public/sample+text==` | Auth-scheme-prefixed text, including examples, should be hidden; accept. |
+| basic_auth / rfc-user-pass | Encoded user/password padding retained → consumed | Base64 of a synthetic non-secret user/password | Correct RFC7617 padding; accept. |
+
+No fixture-based reduction was introduced. These examples do not establish exhaustive
+precision or bounded runtime on adversarial inputs. MongoDB/Redis broadening is a specific
+remaining release gate, not silently approved as harmless.
+
+## Outbound provider boundary (security-maintenance evidence)
+
+`analyzer.py:analyze_alert` calls `obfuscate_alert`, builds the analysis prompt, then
+`get_provider().analyze`. `llm.py` sends Ollama `/api/generate`, OpenAI-compatible
+`/chat/completions` under the configured base URL, or Anthropic `/v1/messages`.
+Configuration uses `ANALYZER_LLM_PROVIDER`, `ANALYZER_OLLAMA_URL`,
+`ANALYZER_OPENAI_BASE_URL` and `ANALYZER_OBFUSCATION_LEVEL`. Anthropic's SDK supports
+`ANTHROPIC_BASE_URL` (used only to redirect the test to loopback); no analyzer-specific
+Anthropic base-URL setting exists. Provider API keys are intentionally sent to their
+configured provider as authentication; they are not audit-event credentials.
+
+The Helm setting `analysis.obfuscation.level` selects minimal/standard/paranoid;
+standard is the default. **All three are intended to redact secrets**. Minimal leaves
+non-secret identifying information; standard additionally hashes IP/email/ARN data;
+paranoid additionally hashes identifiers/URLs. No level is an intentional secret-leak mode.
+
+`tests/test_outbound_payload.py` runs the real analyzer and all three real provider
+clients against a stdlib HTTP server bound to 127.0.0.1. Socket connections to any other
+address are rejected. Each provider/level sends 284 realistic synthetic alert variants
+covering all 41 patterns, with secrets in output, nested context and command lists.
+The 41 primary cases also stress raw rule names, preserved fields and dictionary keys.
+Full request bodies, headers and paths/query strings are captured in memory and scanned
+as raw and decoded JSON (including system prompts and any arguments). No tool/function
+arguments are currently sent; any future fields are included by recursive traversal.
+Only redacted findings, lengths and digests are saved, never request bodies.
+
+This test found an additional **metadata/key bypass**: rule names came from the raw alert,
+preserved fields skipped redaction, and JSON keys were not scanned. The outbound boundary
+now recursively redacts secrets in keys and values before serialization/prompt construction,
+without changing the original alert or local result/cache semantics. Identical redacted keys
+can collide in the prompt dictionary (loss of analytic context, not secret disclosure).
+This boundary change is additional to the 18 regex-matrix observations above.
+
+Baseline main results, per provider: minimal **54/284** leaking requests; standard
+**51/284**; paranoid **51/284**. All 41 patterns leak in the metadata/key stress cases.
+Remediated: **0/284 at each level for each provider**. Across providers, 2,556 requests
+per revision. These counts use full-value/eight-character-window disclosure, not the
+separate character-origin test that also catches one-character padding leaks. Fixed
+replacement-label word coincidences are exempted as documented above; no secret prefix
+is deliberately retained. The corpus is evidence, not a DLP guarantee.
+
 ## Reproduction and notices
 
 Use an isolated Python 3.11 venv with unchanged `analyzer/requirements.txt` and pytest:

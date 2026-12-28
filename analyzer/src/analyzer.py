@@ -120,7 +120,19 @@ async def analyze_alert(alert: Dict[str, Any]) -> Dict[str, Any]:
     obfuscated_alert = obfuscator.obfuscate_alert(alert)
     
     # Build prompt
-    prompt = build_analysis_prompt(alert, obfuscated_alert)
+    # Obfuscate metadata and JSON keys before serialization too: the recursive
+    # obfuscator deliberately preserves analysis fields and dictionary keys.
+    def outbound_value(value):
+        if isinstance(value, str):
+            return obfuscator._obfuscate_secrets(value)
+        if isinstance(value, dict):
+            return {outbound_value(k): outbound_value(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [outbound_value(v) for v in value]
+        return value
+
+    safe_alert = outbound_value(alert)
+    prompt = build_analysis_prompt(safe_alert, outbound_value(obfuscated_alert))
     
     # Get analysis from LLM
     try:

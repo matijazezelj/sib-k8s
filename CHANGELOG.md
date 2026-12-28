@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.1.1] - Unreleased (security maintenance; draft)
+
+### Security
+- Fix incomplete redaction before alerts reach the configured LLM provider at all
+  three obfuscation levels: padded/symbol-ended tokens, Azure storage/SAS values,
+  modern runner tokens, HTTP Sentry DSNs and repeated credential-bearing URIs.
+- Redact secret-shaped values in outbound rule metadata, preserved fields and JSON
+  keys as well as ordinary alert values. v0.1.0 is affected; no fixed release exists yet.
+- Users who sent sensitive audit data to third-party providers should assess exposure,
+  rotate potentially disclosed credentials and check provider retention/deletion policy.
+
+### Changed
+- Document all 41 detector origins, pinned MIT/Apache sources and complete image notices.
+  **Four entries remain UNRESOLVED; this is not full licensing/provenance clearance.**
+- Add real loopback-provider payload tests for Ollama, OpenAI and Anthropic at every
+  obfuscation level, plus per-pattern regression and complete-redaction assertions.
+- [Trade-off review](docs/SECRET-PATTERNS.md#accepted-false-positive-trade-offs):
+  conservative token-shaped examples may be hidden. MongoDB/Redis path/log
+  over-redaction remains an explicit owner decision, not an accepted release change.
+
+### Limitations / release gate
+- Draft only: no merge, tag, image publication or release authorized. Owner review required.
+- Best-effort regex redaction is not a DLP guarantee. No intentionally preserved secret
+  prefixes; generated replacement-label word coincidences are documented separately.
+- After an approved release, pin the reviewed chart/image using `analysis.image.tag`
+  and retain `analysis.obfuscation.level`; no new required configuration.
+
 ## [0.1.0] - 2026-12-23
 
 First release.

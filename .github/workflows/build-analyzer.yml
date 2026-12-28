@@ -46,7 +46,7 @@ jobs:
 
       - name: Run tests
         working-directory: analyzer
-        run: python -m pytest tests
+        run: python -m pytest -v tests
 
   build:
     needs: test
